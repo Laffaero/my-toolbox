@@ -200,5 +200,222 @@ function renderItems() {
 
 renderItems();
 </script>
-</body>
-</html>
+<<!-- Pokemon Sleep weekly calculator -->
+<section id="sleepCalc" style="padding:16px;background:#f4f7ef;border-radius:16px;margin:20px 0;color:#26352a;">
+  <h2>🌙 ポケスリ週間食材計算</h2>
+  <p>料理計画と食材在庫を管理します。</p>
+
+  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
+    <h3>① 今週の料理タイプ</h3>
+    <select id="sleepCategory" style="width:100%;padding:10px;">
+      <option value="all">すべて</option>
+      <option value="カレー">カレー・シチュー</option>
+      <option value="サラダ">サラダ</option>
+      <option value="デザート">デザート・ドリンク</option>
+    </select>
+  </div>
+
+  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
+    <h3>② 料理計画</h3>
+    <div id="sleepRecipes"></div>
+  </div>
+
+  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
+    <h3>③ 週間必要食材</h3>
+    <div id="sleepTotals"></div>
+  </div>
+
+  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
+    <h3>④ 食材在庫</h3>
+    <p style="font-size:12px;">現在持っている食材数を入力してください。自動保存されます。</p>
+    <div id="sleepStock"></div>
+  </div>
+
+  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
+    <h3>⑤ 実際に料理したとき</h3>
+    <select id="sleepCookRecipe" style="width:100%;padding:10px;margin-bottom:8px;"></select>
+    <button id="sleepCook" style="padding:12px;width:100%;background:#527b54;color:white;border:0;border-radius:8px;">料理して食材を消費する</button>
+    <p id="sleepMessage"></p>
+  </div>
+</section>
+
+<script>
+(() => {
+  const ingredients = [
+    "ふといながねぎ","あじわいキノコ","とくせんエッグ",
+    "ほっこりポテト","とくせんリンゴ","げきからハーブ",
+    "マメミート","モーモーミルク","あまいミツ","ピュアなオイル",
+    "あったかジンジャー","あんみんトマト","リラックスカカオ",
+    "おいしいシッポ","ワカクサ大豆","ワカクサコーン",
+    "めざましコーヒー","ずっしりカボチャ","つやつやアボカド",
+    "ひとくちナッツ"
+  ];
+
+  const recipes = [
+    {
+      name:"タネばくだんナンカレー",
+      category:"カレー",
+      items:{"ワカクサコーン":12,"ずっしりカボチャ":12,"ひとくちナッツ":15}
+    },
+    {
+      name:"くさむすびサラダラップ",
+      category:"サラダ",
+      items:{"あったかジンジャー":36,"あんみんトマト":33,"つやつやアボカド":22,"ひとくちナッツ":30}
+    },
+    {
+      name:"おいしいシッポロールケーキ",
+      category:"デザート",
+      items:{"とくせんエッグ":33,"おいしいシッポ":10,"ワカクサ大豆":22,"ひとくちナッツ":26}
+    }
+  ];
+
+  const get = key => JSON.parse(localStorage.getItem(key) || "{}");
+  const save = (key,value) => localStorage.setItem(key,JSON.stringify(value));
+
+  let stock = get("sleepStock");
+  let plan = get("sleepPlan");
+
+  ingredients.forEach(i => {
+    if(stock[i] === undefined) stock[i] = 0;
+  });
+
+  recipes.forEach(r => {
+    if(plan[r.name] === undefined) plan[r.name] = 0;
+  });
+
+  function renderRecipes(){
+    const category = document.getElementById("sleepCategory").value;
+    const list = document.getElementById("sleepRecipes");
+    list.innerHTML = "";
+
+    recipes.filter(r => category === "all" || r.category === category)
+      .forEach(r => {
+        const div = document.createElement("div");
+        div.style.cssText = "padding:10px;border-bottom:1px solid #ddd;";
+        div.innerHTML = `
+          <strong>${r.name}</strong>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+            <span>週間回数</span>
+            <input type="number" min="0" max="21" value="${plan[r.name]}"
+              data-recipe="${r.name}" style="width:75px;padding:8px;">
+            <span>回</span>
+          </div>`;
+        list.appendChild(div);
+      });
+
+    list.querySelectorAll("input").forEach(input => {
+      input.addEventListener("change", () => {
+        plan[input.dataset.recipe] = Math.max(0,Number(input.value) || 0);
+        save("sleepPlan",plan);
+        renderTotals();
+      });
+    });
+  }
+
+  function calculate(){
+    const totals = {};
+    ingredients.forEach(i => totals[i] = 0);
+
+    recipes.forEach(r => {
+      const count = Number(plan[r.name] || 0);
+      Object.entries(r.items).forEach(([name,num]) => {
+        totals[name] += num * count;
+      });
+    });
+    return totals;
+  }
+
+  function renderTotals(){
+    const totals = calculate();
+    const box = document.getElementById("sleepTotals");
+    box.innerHTML = "";
+
+    ingredients.forEach(i => {
+      if(totals[i] > 0){
+        const shortage = Math.max(0,totals[i] - stock[i]);
+        const surplus = Math.max(0,stock[i] - totals[i]);
+        const div = document.createElement("div");
+        div.style.cssText = "padding:7px;border-bottom:1px solid #eee;";
+        div.innerHTML =
+          `<strong>${i}</strong><br>
+          必要 ${totals[i]}個 / 在庫 ${stock[i]}個<br>
+          ${shortage > 0
+            ? `<span style="color:#c33;">不足 ${shortage}個</span>`
+            : `<span style="color:#287b42;">不足なし・余剰 ${surplus}個</span>`}`;
+        box.appendChild(div);
+      }
+    });
+    if(!box.innerHTML) box.textContent = "料理回数を入力してください。";
+  }
+
+  function renderStock(){
+    const box = document.getElementById("sleepStock");
+    box.innerHTML = "";
+
+    ingredients.forEach(i => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee;";
+      row.innerHTML = `
+        <label>${i}</label>
+        <input type="number" min="0" value="${stock[i]}"
+          data-stock="${i}" style="width:80px;padding:7px;">`;
+      box.appendChild(row);
+    });
+
+    box.querySelectorAll("input").forEach(input => {
+      input.addEventListener("change", () => {
+        stock[input.dataset.stock] = Math.max(0,Number(input.value) || 0);
+        save("sleepStock",stock);
+        renderTotals();
+      });
+    });
+  }
+
+  function renderCookSelect(){
+    const select = document.getElementById("sleepCookRecipe");
+    select.innerHTML = "";
+    recipes.forEach(r => {
+      const option = document.createElement("option");
+      option.value = r.name;
+      option.textContent = r.name;
+      select.appendChild(option);
+    });
+  }
+
+  document.getElementById("sleepCook").addEventListener("click",() => {
+    const name = document.getElementById("sleepCookRecipe").value;
+    const recipe = recipes.find(r => r.name === name);
+    if(!recipe) return;
+
+    const missing = Object.entries(recipe.items)
+      .filter(([i,n]) => stock[i] < n);
+
+    if(missing.length){
+      document.getElementById("sleepMessage").textContent =
+        "食材が足りません：" +
+        missing.map(([i,n]) => `${i}あと${n-stock[i]}個`).join("、");
+      return;
+    }
+
+    Object.entries(recipe.items).forEach(([i,n]) => stock[i] -= n);
+    save("sleepStock",stock);
+    renderStock();
+    renderTotals();
+    document.getElementById("sleepMessage").textContent =
+      name + " の食材を消費しました！";
+  });
+
+  document.getElementById("sleepCategory")
+    .addEventListener("change",renderRecipes);
+
+  save("sleepStock",stock);
+  save("sleepPlan",plan);
+  renderRecipes();
+  renderTotals();
+  renderStock();
+  renderCookSelect();
+})();
+</script>
+/body>
+<!-- Pokemon Sleep calculator will be added here -->
+ </html>
