@@ -505,8 +505,6 @@ totals[name]+=num*count;
 return totals;
 }
 
-
-
 function renderTotals(){
   const totals=calculate();
   const box=document.getElementById("sleepTotals");
@@ -514,6 +512,8 @@ function renderTotals(){
 
   const totalNeeded=ingredients.reduce((sum,i)=>sum+totals[i],0);
   const totalStock=ingredients.reduce((sum,i)=>sum+stock[i],0);
+
+  // 全食材の「今使ってOK」を合計
   const totalUsable=ingredients.reduce(
     (sum,i)=>sum+Math.max(0,stock[i]-totals[i]),0
   );
@@ -536,7 +536,10 @@ function renderTotals(){
     div.style.background="white";
     div.style.padding="12px";
     div.style.borderRadius="10px";
-    if(index===2)div.style.gridColumn="1/-1";
+
+    if(index===2){
+      div.style.gridColumn="1/-1";
+    }
 
     const title=document.createElement("div");
     title.style.fontSize="12px";
@@ -569,8 +572,6 @@ function renderTotals(){
 
     displayed++;
 
-    const shortage=Math.max(0,totals[i]-stock[i]);
-
     const div=document.createElement("div");
     div.className="sleep-result";
 
@@ -583,8 +584,7 @@ function renderTotals(){
 
     const result=document.createElement("div");
     result.style.color="#287b42";
-    result.textContent=
-      "今使ってOK "+usable+"個";
+    result.textContent="今使ってOK "+usable+"個";
 
     div.append(title,detail,result);
     box.appendChild(div);
@@ -597,46 +597,6 @@ function renderTotals(){
   }else if(displayed===0){
     const empty=document.createElement("p");
     empty.textContent="今使ってOKの食材はありません。";
-    box.appendChild(empty);
-  }
-}
-
-  box.appendChild(summary);
-
-  // 食材ごとの一覧
-  const heading=document.createElement("strong");
-  heading.textContent="📋 食材別の内訳";
-  box.appendChild(heading);
-
-  ingredients.forEach(i=>{
-    if(totals[i]>0){
-      const shortage=Math.max(0,totals[i]-stock[i]);
-      const usable=Math.max(0,stock[i]-totals[i]);
-
-      const div=document.createElement("div");
-      div.className="sleep-result";
-
-      const title=document.createElement("strong");
-      title.textContent=i;
-
-      const detail=document.createElement("div");
-      detail.textContent=
-        "必要 "+totals[i]+"個 ／ 所持 "+stock[i]+"個";
-
-      const result=document.createElement("div");
-      result.style.color=shortage>0?"#c33":"#287b42";
-      result.textContent=
-        "今使ってOK "+usable+"個"+
-        (shortage>0?" ／ 不足 "+shortage+"個":" ／ 不足なし");
-
-      div.append(title,detail,result);
-      box.appendChild(div);
-    }
-  });
-
-  if(totalNeeded===0){
-    const empty=document.createElement("p");
-    empty.textContent="料理回数を入力してください。";
     box.appendChild(empty);
   }
 }
