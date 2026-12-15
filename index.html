@@ -7,445 +7,583 @@
 <meta name="theme-color" content="#26364d">
 <title>MY TOOLBOX</title>
 <style>
-* { box-sizing:border-box; }
-body {
-  margin:0;
-  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
-  background:#f3f5f8;
-  color:#26364d;
-}
-header {
-  background:#26364d;
-  color:white;
-  padding:25px 20px;
-}
-header h1 { margin:0; font-size:25px; }
-header p { margin:6px 0 0; color:#cbd5e1; font-size:13px; }
-main { padding:18px; max-width:600px; margin:auto; }
-.card {
-  background:white;
-  padding:18px;
-  border-radius:15px;
-  margin-bottom:14px;
-  box-shadow:0 2px 8px #0000000c;
-}
-.card h2 { margin:0 0 12px; font-size:18px; }
-.grid {
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:12px;
-}
-button {
-  border:0;
-  border-radius:10px;
-  padding:13px;
-  font-size:15px;
-  background:#e9eef5;
-  color:#26364d;
-  cursor:pointer;
-}
-.menu {
-  min-height:105px;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  align-items:center;
-  gap:9px;
-  font-weight:bold;
-}
-.menu span { font-size:25px; }
-.primary { background:#26364d; color:white; }
-input, textarea {
-  width:100%;
-  border:1px solid #d5dce5;
-  border-radius:9px;
-  padding:12px;
-  font-size:16px;
-  margin:5px 0 10px;
-  background:white;
-}
-textarea { min-height:130px; resize:vertical; }
-.item {
-  display:flex;
-  align-items:center;
-  gap:10px;
-  padding:11px 0;
-  border-bottom:1px solid #eee;
-}
-.item span { flex:1; overflow-wrap:anywhere; }
-.item button { padding:7px 10px; }
-.done { text-decoration:line-through; color:#999; }
-.hidden { display:none; }
-.back { margin-bottom:15px; }
-footer { text-align:center; color:#999; padding:20px; font-size:12px; }
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f3f5f8;color:#26364d}
+header{background:#26364d;color:white;padding:25px 20px}
+header h1{margin:0;font-size:25px}
+header p{margin:6px 0 0;color:#cbd5e1;font-size:13px}
+main{padding:18px;max-width:600px;margin:auto}
+.card{background:white;padding:18px;border-radius:15px;margin-bottom:14px;box-shadow:0 2px 8px #0000000c}
+.card h2{margin:0 0 12px;font-size:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:10px;padding:13px;font-size:15px;background:#e9eef5;color:#26364d;cursor:pointer}
+button:disabled{opacity:.5}
+.menu{min-height:110px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:9px;font-weight:bold}
+.menu span{font-size:25px}
+.primary{background:#26364d;color:white}
+input,textarea,select{width:100%;border:1px solid #d5dce5;border-radius:9px;padding:12px;font-size:16px;margin:5px 0 10px;background:white;color:#26364d}
+textarea{min-height:130px;resize:vertical}
+.hidden{display:none!important}
+.back{margin-bottom:15px}
+footer{text-align:center;color:#999;padding:20px;font-size:12px}
+.small{font-size:12px;color:#888}
+.status{font-size:13px;color:#52657d}
+.item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #eee}
+.item span{flex:1;overflow-wrap:anywhere}
+.item button{padding:7px 10px}
+.done{text-decoration:line-through;color:#999}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-grid label{font-size:13px;font-weight:bold}
+.field-grid .full{grid-column:1/-1}
+.photo-preview{width:100%;max-height:280px;object-fit:contain;border-radius:10px;background:#f3f5f8;margin:10px 0}
+.notice{background:#fff7e8;padding:11px;border-radius:9px;font-size:12px;line-height:1.6;color:#725523}
+.record{padding:13px 0;border-bottom:1px solid #eee}
+.record-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.values{display:flex;gap:15px;margin-top:8px;flex-wrap:wrap}
+.values strong{font-size:19px}
+.delete{padding:7px 10px;font-size:12px}
+canvas{width:100%;height:230px;display:block}
+.sleep-box{background:#f4f7ef;padding:12px;border-radius:12px;margin:12px 0;color:#26352a}
+.sleep-box h3{margin:3px 0 12px;font-size:16px}
+.sleep-row{padding:9px 0;border-bottom:1px solid #eee}
+.sleep-input-row{display:flex;align-items:center;gap:10px;margin-top:7px}
+.sleep-input-row input{width:85px;margin:0;padding:8px}
+.sleep-stock-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #eee;font-size:13px}
+.sleep-stock-row input{width:85px;margin:0;padding:7px}
+.sleep-result{padding:8px 0;border-bottom:1px solid #eee;font-size:13px}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MY TOOLBOX</h1>
-  <p>あなた専用の便利ツール</p>
+<h1>MY TOOLBOX</h1>
+<p>あなた専用の便利ツール</p>
 </header>
 
 <main>
+
+<!-- ホーム -->
 <section id="home">
-  <div class="card">
-    <h2>🏠 マイホーム</h2>
-    <p>自分だけの便利な道具箱へようこそ！</p>
-  </div>
-  <div class="grid">
-    <button class="menu" onclick="show('memo')">
-      <span>📝</span>メモ帳
-    </button>
-    <button class="menu" onclick="show('list')">
-      <span>☑️</span>チェックリスト
-    </button>
-  </div>
-  <div class="card" style="margin-top:14px">
-    <h2>📌 お知らせ</h2>
-    <p>メモやリストはこのiPhoneに保存されます。</p>
-  </div>
+<div class="card">
+<h2>🏠 マイホーム</h2>
+<p>自分だけの便利な道具箱へようこそ！</p>
+</div>
+<div class="grid">
+<button class="menu" onclick="show('memo')"><span>📝</span>メモ帳</button>
+<button class="menu" onclick="show('blood')"><span>🩺</span>血圧管理</button>
+<button class="menu" onclick="show('sleepCalc')"><span>🌙</span>ポケスリ食料備蓄</button>
+</div>
+<div class="card" style="margin-top:14px">
+<h2>📌 お知らせ</h2>
+<p>メモ・血圧・食材在庫はこのブラウザに保存されます。</p>
+</div>
 </section>
 
+<!-- メモ帳 -->
 <section id="memo" class="hidden">
-  <button class="back" onclick="show('home')">← ホームへ戻る</button>
-  <div class="card">
-    <h2>📝 メモ帳</h2>
-    <textarea id="memoText" placeholder="自由にメモを入力してください"></textarea>
-    <button class="primary" onclick="saveMemo()">保存する</button>
-    <p id="memoStatus"></p>
-  </div>
+<button class="back" onclick="show('home')">← ホームへ戻る</button>
+<div class="card">
+<h2>📝 メモ帳</h2>
+<textarea id="memoText" placeholder="自由にメモを入力してください"></textarea>
+<button class="primary" onclick="saveMemo()">保存する</button>
+<p id="memoStatus"></p>
+</div>
 </section>
 
-<section id="list" class="hidden">
-  <button class="back" onclick="show('home')">← ホームへ戻る</button>
-  <div class="card">
-    <h2>☑️ チェックリスト</h2>
-    <input id="newItem" placeholder="項目を入力してください">
-    <button class="primary" onclick="addItem()">追加する</button>
-    <div id="items"></div>
-  </div>
+<!-- 血圧管理 -->
+<section id="blood" class="hidden">
+<button class="back" onclick="show('home')">← ホームへ戻る</button>
+
+<div class="card">
+<h2>📸 血圧を写真から読み取る</h2>
+<p class="small">シチズン CHUN2701の液晶画面を撮影してください。</p>
+<input id="photoInput" type="file" accept="image/*" capture="environment">
+<img id="preview" class="photo-preview hidden" alt="血圧計の写真">
+<button id="readButton" class="primary" style="width:100%" onclick="readPhoto()" disabled>数値を読み取る</button>
+<p id="ocrStatus" class="status"></p>
+<div class="notice">
+写真の数字をOCRで認識します。認識結果は候補です。必ず血圧計の表示と照らし合わせてから保存してください。
+</div>
+</div>
+
+<div class="card">
+<h2>✍️ 測定データ</h2>
+<label>測定日時</label>
+<input id="measuredAt" type="datetime-local">
+<div class="field-grid">
+<label>最高血圧（SYS）
+<input id="sys" type="number" min="50" max="260" placeholder="例 125">
+</label>
+<label>最低血圧（DIA）
+<input id="dia" type="number" min="30" max="200" placeholder="例 80">
+</label>
+<label class="full">脈拍（PUL）
+<input id="pulse" type="number" min="30" max="200" placeholder="例 70">
+</label>
+</div>
+<button class="primary" style="width:100%" onclick="saveBlood()">この内容で保存する</button>
+<p id="saveStatus" class="status"></p>
+</div>
+
+<div class="card">
+<h2>📈 血圧の推移</h2>
+<p class="small">直近30件の測定記録</p>
+<canvas id="chart"></canvas>
+<p class="small">赤：最高血圧　青：最低血圧</p>
+</div>
+
+<div class="card">
+<h2>📚 測定履歴</h2>
+<div id="records"></div>
+</div>
 </section>
+
+<!-- ポケスリ -->
+<section id="sleepCalc" class="hidden">
+<button class="back" onclick="show('home')">← ホームへ戻る</button>
+<div class="card" style="background:#f4f7ef">
+<h2>🌙 ポケスリ週間食材計算</h2>
+<p>料理計画と食材在庫を管理します。</p>
+
+<div class="sleep-box">
+<h3>① 今週の料理タイプ</h3>
+<select id="sleepCategory">
+<option value="all">すべて</option>
+<option value="カレー">カレー・シチュー</option>
+<option value="サラダ">サラダ</option>
+<option value="デザート">デザート・ドリンク</option>
+</select>
+</div>
+
+<div class="sleep-box">
+<h3>② 料理計画</h3>
+<p class="small">1週間の料理予定回数を入力してください。</p>
+<div id="sleepRecipes"></div>
+</div>
+
+<div class="sleep-box">
+<h3>③ 週間必要食材</h3>
+<div id="sleepTotals"></div>
+</div>
+
+<div class="sleep-box">
+<h3>④ 食材在庫</h3>
+<p class="small">現在持っている食材数を入力してください。自動保存されます。</p>
+<div id="sleepStock"></div>
+</div>
+
+<div class="sleep-box">
+<h3>⑤ 実際に料理したとき</h3>
+<select id="sleepCookRecipe"></select>
+<button id="sleepCook" style="padding:12px;width:100%;background:#527b54;color:white">料理して食材を消費する</button>
+<p id="sleepMessage"></p>
+</div>
+</div>
+</section>
+
 </main>
-
 <footer>MY TOOLBOX © 2026</footer>
 
 <script>
-function show(id) {
-  document.querySelectorAll('main section').forEach(s => {
-    s.classList.add('hidden');
-  });
-  document.getElementById(id).classList.remove('hidden');
+// 共通画面切り替え
+function show(id){
+document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+if(id==='blood')renderBlood();
+if(id==='sleepCalc')renderSleep();
 }
 
-const memoText = document.getElementById('memoText');
-memoText.value = localStorage.getItem('myMemo') || '';
-
-function saveMemo() {
-  localStorage.setItem('myMemo', memoText.value);
-  document.getElementById('memoStatus').textContent = '保存しました！';
+// メモ帳
+const memoText=document.getElementById('memoText');
+memoText.value=localStorage.getItem('myMemo')||'';
+function saveMemo(){
+localStorage.setItem('myMemo',memoText.value);
+document.getElementById('memoStatus').textContent='保存しました！';
 }
 
-let items = JSON.parse(localStorage.getItem('myItems') || '[]');
+// 血圧管理
+let bloodRecords=[];
+try{
+bloodRecords=JSON.parse(localStorage.getItem('myBloodRecords')||'[]');
+if(!Array.isArray(bloodRecords))bloodRecords=[];
+}catch(e){bloodRecords=[];}
 
-function saveItems() {
-  localStorage.setItem('myItems', JSON.stringify(items));
-  renderItems();
+function setCurrentDate(){
+const d=new Date();
+const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+document.getElementById('measuredAt').value=local.toISOString().slice(0,16);
+}
+setCurrentDate();
+
+let selectedPhoto=null;
+document.getElementById('photoInput').addEventListener('change',function(e){
+const file=e.target.files[0];
+if(!file)return;
+selectedPhoto=file;
+const preview=document.getElementById('preview');
+preview.src=URL.createObjectURL(file);
+preview.classList.remove('hidden');
+document.getElementById('readButton').disabled=false;
+document.getElementById('ocrStatus').textContent='写真を選択しました。読み取りボタンを押してください。';
+});
+
+async function readPhoto(){
+if(!selectedPhoto)return;
+const button=document.getElementById('readButton');
+const status=document.getElementById('ocrStatus');
+if(!window.Tesseract){
+status.textContent='文字認識ライブラリを読み込めません。通信環境を確認してください。';
+return;
+}
+button.disabled=true;
+status.textContent='数字を読み取っています…';
+try{
+const result=await Tesseract.recognize(selectedPhoto,'eng',{
+logger:m=>{
+if(m.status==='recognizing text'){
+status.textContent='読み取り中… '+Math.round(m.progress*100)+'%';
+}
+},
+tessedit_char_whitelist:'0123456789'
+});
+const lines=(result.data.lines||[])
+.map(line=>({
+text:line.text.trim(),
+y:(line.bbox.y0+line.bbox.y1)/2
+}))
+.sort((a,b)=>a.y-b.y);
+
+let nums=[];
+lines.forEach(line=>{
+const found=line.text.match(/\d{2,3}/g)||[];
+found.forEach(n=>{
+const v=Number(n);
+if(v>=30&&v<=260)nums.push({value:v,y:line.y});
+});
+});
+
+// 読み取り候補を入力欄へ
+if(nums.length>=3){
+document.getElementById('sys').value=nums[0].value;
+document.getElementById('dia').value=nums[1].value;
+document.getElementById('pulse').value=nums[2].value;
+status.textContent='3つの数値候補を入力しました。必ず画面と照合してください。';
+}else{
+status.textContent='数字を十分に認識できませんでした。撮影し直すか手入力してください。';
+}
+}catch(e){
+status.textContent='読み取りに失敗しました。明るい場所で撮り直してください。';
+}
+button.disabled=false;
 }
 
-function addItem() {
-  const input = document.getElementById('newItem');
-  const value = input.value.trim();
-  if (!value) return;
-  items.push({text:value, done:false});
-  input.value = '';
-  saveItems();
+function saveBlood(){
+const sys=Number(document.getElementById('sys').value);
+const dia=Number(document.getElementById('dia').value);
+const pulse=Number(document.getElementById('pulse').value);
+const date=document.getElementById('measuredAt').value;
+if(!date||!sys||!dia||!pulse){
+alert('測定日時・最高血圧・最低血圧・脈拍を入力してください。');
+return;
+}
+if(sys<50||sys>260||dia<30||dia>200||pulse<30||pulse>200||sys<=dia){
+alert('数値を確認してください。');
+return;
+}
+bloodRecords.push({id:Date.now(),date,sys,dia,pulse});
+localStorage.setItem('myBloodRecords',JSON.stringify(bloodRecords));
+document.getElementById('saveStatus').textContent='保存しました！';
+document.getElementById('sys').value='';
+document.getElementById('dia').value='';
+document.getElementById('pulse').value='';
+document.getElementById('photoInput').value='';
+document.getElementById('preview').classList.add('hidden');
+selectedPhoto=null;
+setCurrentDate();
+renderBlood();
 }
 
-function toggleItem(index) {
-  items[index].done = !items[index].done;
-  saveItems();
+function deleteBlood(id){
+if(!confirm('この記録を削除しますか？'))return;
+bloodRecords=bloodRecords.filter(r=>r.id!==id);
+localStorage.setItem('myBloodRecords',JSON.stringify(bloodRecords));
+renderBlood();
 }
 
-function deleteItem(index) {
-  items.splice(index,1);
-  saveItems();
+function renderBlood(){
+const list=document.getElementById('records');
+list.innerHTML='';
+const sorted=[...bloodRecords].sort((a,b)=>new Date(b.date)-new Date(a.date));
+if(!sorted.length)list.textContent='まだ測定記録はありません。';
+sorted.forEach(r=>{
+const div=document.createElement('div');
+div.className='record';
+const top=document.createElement('div');
+top.className='record-top';
+const date=document.createElement('strong');
+date.textContent=new Date(r.date).toLocaleString('ja-JP');
+const del=document.createElement('button');
+del.className='delete';
+del.textContent='削除';
+del.onclick=()=>deleteBlood(r.id);
+top.append(date,del);
+const values=document.createElement('div');
+values.className='values';
+const parts=[
+['最高',r.sys],['最低',r.dia],['脈拍',r.pulse]
+];
+parts.forEach(([name,value])=>{
+const span=document.createElement('span');
+span.textContent=name+' ';
+const strong=document.createElement('strong');
+strong.textContent=value;
+span.appendChild(strong);
+values.appendChild(span);
+});
+div.append(top,values);
+list.appendChild(div);
+});
+drawChart();
 }
 
-function renderItems() {
-  document.getElementById('items').innerHTML = '';
-  items.forEach((item,index) => {
-    const div = document.createElement('div');
-    div.className = 'item';
+function drawChart(){
+const canvas=document.getElementById('chart');
+const width=Math.max(280,canvas.getBoundingClientRect().width);
+const height=230;
+const ratio=window.devicePixelRatio||1;
+canvas.width=width*ratio;
+canvas.height=height*ratio;
+const ctx=canvas.getContext('2d');
+ctx.scale(ratio,ratio);
+ctx.clearRect(0,0,width,height);
+const data=[...bloodRecords].sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(-30);
+if(!data.length){
+ctx.fillStyle='#888';
+ctx.font='14px sans-serif';
+ctx.fillText('記録するとグラフが表示されます',15,110);
+return;
+}
+const left=38,right=12,top=15,bottom=35;
+const min=40,max=200;
+const plotH=height-top-bottom;
+const plotW=width-left-right;
+function y(v){return top+(max-v)/(max-min)*plotH;}
+[50,100,150,200].forEach(v=>{
+ctx.strokeStyle='#e5e9ef';
+ctx.beginPath();
+ctx.moveTo(left,y(v));
+ctx.lineTo(width-right,y(v));
+ctx.stroke();
+ctx.fillStyle='#777';
+ctx.font='11px sans-serif';
+ctx.fillText(v,left-29,y(v)+4);
+});
+function line(key,color){
+ctx.strokeStyle=color;
+ctx.lineWidth=2;
+ctx.beginPath();
+data.forEach((r,i)=>{
+const x=left+(data.length===1?plotW/2:i/(data.length-1)*plotW);
+if(i===0)ctx.moveTo(x,y(r[key]));
+else ctx.lineTo(x,y(r[key]));
+});
+ctx.stroke();
+data.forEach((r,i)=>{
+const x=left+(data.length===1?plotW/2:i/(data.length-1)*plotW);
+ctx.fillStyle=color;
+ctx.beginPath();
+ctx.arc(x,y(r[key]),3,0,Math.PI*2);
+ctx.fill();
+});
+}
+line('sys','#e07865');
+line('dia','#3989c9');
+ctx.fillStyle='#777';
+ctx.font='10px sans-serif';
+ctx.fillText('古い',left,height-10);
+ctx.fillText('新しい',width-right-35,height-10);
+}
+window.addEventListener('resize',()=>{
+if(!document.getElementById('blood').classList.contains('hidden'))drawChart();
+});
 
-    const check = document.createElement('input');
-    check.type = 'checkbox';
-    check.checked = item.done;
-    check.style.width = '22px';
-    check.style.margin = '0';
-    check.addEventListener('change', () => toggleItem(index));
+// ポケモンスリープ食材管理
+(()=>{
+const ingredients=[
+"ふといながねぎ","あじわいキノコ","とくせんエッグ",
+"ほっこりポテト","とくせんリンゴ","げきからハーブ",
+"マメミート","モーモーミルク","あまいミツ","ピュアなオイル",
+"あったかジンジャー","あんみんトマト","リラックスカカオ",
+"おいしいシッポ","ワカクサ大豆","ワカクサコーン",
+"めざましコーヒー","ずっしりカボチャ","つやつやアボカド",
+"ひとくちナッツ"
+];
 
-    const span = document.createElement('span');
-    span.textContent = item.text;
-    if (item.done) span.className = 'done';
+const recipes=[
+{name:"とびはねるカレーうどん",category:"カレー",items:{"マメミート":20,"げきからハーブ":22,"あったかジンジャー":39,"あじわいキノコ":31}},
+{name:"しんりょくアボカドグラタン",category:"カレー",items:{"モーモーミルク":41,"ほっこりポテト":20,"ピュアなオイル":32,"つやつやアボカド":22}},
+{name:"いあいぎりすき焼きカレー",category:"カレー",items:{"マメミート":26,"ふといながねぎ":27,"とくせんエッグ":22,"あまいミツ":26}},
+{name:"くさむすびサラダラップ",category:"サラダ",items:{"あんみんトマト":33,"あったかジンジャー":36,"つやつやアボカド":22,"ひとくちナッツ":30}},
+{name:"ごろごろねっとうサラダ",category:"サラダ",items:{"ほっこりポテト":30,"あじわいキノコ":27,"ワカクサコーン":18,"ずっしりカボチャ":20}},
+{name:"じならしワカモレチップス",category:"サラダ",items:{"ワカクサ大豆":22,"げきからハーブ":30,"ワカクサコーン":25,"つやつやアボカド":28}},
+{name:"みつあつめチョコワッフル",category:"デザート",items:{"リラックスカカオ":21,"ピュアなオイル":28,"あまいミツ":38,"ワカクサコーン":28}},
+{name:"ドキドキこわいかおパンケーキ",category:"デザート",items:{"とくせんエッグ":24,"あんみんトマト":29,"あまいミツ":32,"ずっしりカボチャ":18}},
+{name:"ドオーのエクレア",category:"デザート",items:{"リラックスカカオ":30,"モーモーミルク":26,"あまいミツ":22,"めざましコーヒー":24}}
+];
 
-    const del = document.createElement('button');
-    del.textContent = '削除';
-    del.addEventListener('click', () => deleteItem(index));
+const get=key=>{
+try{return JSON.parse(localStorage.getItem(key)||"{}");}
+catch(e){return {};}
+};
+const save=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 
-    div.append(check,span,del);
-    document.getElementById('items').appendChild(div);
-  });
+let stock=get("sleepStock");
+let plan=get("sleepPlan");
+
+ingredients.forEach(i=>{
+if(stock[i]===undefined)stock[i]=0;
+});
+recipes.forEach(r=>{
+if(plan[r.name]===undefined)plan[r.name]=0;
+});
+
+function renderRecipes(){
+const category=document.getElementById("sleepCategory").value;
+const list=document.getElementById("sleepRecipes");
+list.innerHTML="";
+recipes.filter(r=>category==="all"||r.category===category).forEach(r=>{
+const div=document.createElement("div");
+div.className="sleep-row";
+const name=document.createElement("strong");
+name.textContent=r.name;
+const row=document.createElement("div");
+row.className="sleep-input-row";
+const label=document.createElement("span");
+label.textContent="週間回数";
+const input=document.createElement("input");
+input.type="number";
+input.min="0";
+input.max="21";
+input.value=plan[r.name];
+input.addEventListener("change",()=>{
+plan[r.name]=Math.min(21,Math.max(0,Number(input.value)||0));
+input.value=plan[r.name];
+save("sleepPlan",plan);
+renderTotals();
+});
+const unit=document.createElement("span");
+unit.textContent="回";
+row.append(label,input,unit);
+div.append(name,row);
+list.appendChild(div);
+});
 }
 
-renderItems();
-</script>
-<!-- Pokemon Sleep weekly calculator -->
-<section id="sleepCalc" style="padding:16px;background:#f4f7ef;border-radius:16px;margin:20px 0;color:#26352a;">
-  <h2>🌙 ポケスリ週間食材計算</h2>
-  <p>料理計画と食材在庫を管理します。</p>
+function calculate(){
+const totals={};
+ingredients.forEach(i=>totals[i]=0);
+recipes.forEach(r=>{
+const count=Number(plan[r.name]||0);
+Object.entries(r.items).forEach(([name,num])=>{
+totals[name]+=num*count;
+});
+});
+return totals;
+}
 
-  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
-    <h3>① 今週の料理タイプ</h3>
-    <select id="sleepCategory" style="width:100%;padding:10px;">
-      <option value="all">すべて</option>
-      <option value="カレー">カレー・シチュー</option>
-      <option value="サラダ">サラダ</option>
-      <option value="デザート">デザート・ドリンク</option>
-    </select>
-  </div>
+function renderTotals(){
+const totals=calculate();
+const box=document.getElementById("sleepTotals");
+box.innerHTML="";
+ingredients.forEach(i=>{
+if(totals[i]>0){
+const shortage=Math.max(0,totals[i]-stock[i]);
+const surplus=Math.max(0,stock[i]-totals[i]);
+const div=document.createElement("div");
+div.className="sleep-result";
+const title=document.createElement("strong");
+title.textContent=i;
+const detail=document.createElement("div");
+detail.textContent="必要 "+totals[i]+"個 / 在庫 "+stock[i]+"個";
+const result=document.createElement("div");
+result.style.color=shortage>0?"#c33":"#287b42";
+result.textContent=shortage>0?"不足 "+shortage+"個":"不足なし・余剰 "+surplus+"個";
+div.append(title,detail,result);
+box.appendChild(div);
+}
+});
+if(!box.innerHTML)box.textContent="料理回数を入力してください。";
+}
 
-  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
-    <h3>② 料理計画</h3>
-    <div id="sleepRecipes"></div>
-  </div>
+function renderStock(){
+const box=document.getElementById("sleepStock");
+box.innerHTML="";
+ingredients.forEach(i=>{
+const row=document.createElement("div");
+row.className="sleep-stock-row";
+const label=document.createElement("label");
+label.textContent=i;
+const input=document.createElement("input");
+input.type="number";
+input.min="0";
+input.value=stock[i];
+input.addEventListener("change",()=>{
+stock[i]=Math.max(0,Number(input.value)||0);
+input.value=stock[i];
+save("sleepStock",stock);
+renderTotals();
+});
+row.append(label,input);
+box.appendChild(row);
+});
+}
 
-  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
-    <h3>③ 週間必要食材</h3>
-    <div id="sleepTotals"></div>
-  </div>
+function renderCookSelect(){
+const select=document.getElementById("sleepCookRecipe");
+select.innerHTML="";
+recipes.forEach(r=>{
+const option=document.createElement("option");
+option.value=r.name;
+option.textContent=r.name;
+select.appendChild(option);
+});
+}
 
-  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
-    <h3>④ 食材在庫</h3>
-    <p style="font-size:12px;">現在持っている食材数を入力してください。自動保存されます。</p>
-    <div id="sleepStock"></div>
-  </div>
+document.getElementById("sleepCook").addEventListener("click",()=>{
+const name=document.getElementById("sleepCookRecipe").value;
+const recipe=recipes.find(r=>r.name===name);
+if(!recipe)return;
+const missing=Object.entries(recipe.items).filter(([i,n])=>stock[i]<n);
+const message=document.getElementById("sleepMessage");
+if(missing.length){
+message.textContent="食材が足りません："+missing.map(([i,n])=>i+" あと"+(n-stock[i])+"個").join("、");
+return;
+}
+Object.entries(recipe.items).forEach(([i,n])=>stock[i]-=n);
+save("sleepStock",stock);
+renderStock();
+renderTotals();
+message.textContent=name+" の食材を消費しました！";
+});
 
-  <div style="background:white;padding:12px;border-radius:12px;margin:12px 0;">
-    <h3>⑤ 実際に料理したとき</h3>
-    <select id="sleepCookRecipe" style="width:100%;padding:10px;margin-bottom:8px;"></select>
-    <button id="sleepCook" style="padding:12px;width:100%;background:#527b54;color:white;border:0;border-radius:8px;">料理して食材を消費する</button>
-    <p id="sleepMessage"></p>
-  </div>
-</section>
+document.getElementById("sleepCategory").addEventListener("change",renderRecipes);
 
-<script>
-(() => {
-  const ingredients = [
-    "ふといながねぎ","あじわいキノコ","とくせんエッグ",
-    "ほっこりポテト","とくせんリンゴ","げきからハーブ",
-    "マメミート","モーモーミルク","あまいミツ","ピュアなオイル",
-    "あったかジンジャー","あんみんトマト","リラックスカカオ",
-    "おいしいシッポ","ワカクサ大豆","ワカクサコーン",
-    "めざましコーヒー","ずっしりカボチャ","つやつやアボカド",
-    "ひとくちナッツ"
-  ];
+function renderSleep(){
+renderRecipes();
+renderTotals();
+renderStock();
+renderCookSelect();
+}
+window.renderSleep=renderSleep;
 
-  const recipes = [
-    {
-      name:"とびはねるカレーうどん",
-      category:"カレー",
-      items:{"マメミート":20,"げきからハーブ":22,"あったかジンジャー":39,"あじわいキノコ":31}
-    },
-    {
-      name:"しんりょくアボカドグラタン",
-      category:"カレー",
-      items:{"モーモーミルク":41,"ほっこりポテト":20,"ピュアなオイル":32,"つやつやアボカド":22}
-    },
-    {
-      name:"いあいぎりすき焼きカレー",
-      category:"カレー",
-      items:{"マメミート":26,"ふといながねぎ":27,"とくせんエッグ":22,"あまいミツ":26}
-    },
-    {
-      name:"くさむすびサラダラップ",
-      category:"サラダ",
-      items:{"あんみんトマト":33,"あったかジンジャー":36,"つやつやアボカド":22,"ひとくちナッツ":30}
-    },
-    {
-      name:"ごろごろねっとうサラダ",
-      category:"サラダ",
-      items:{"ほっこりポテト":30,"あじわいキノコ":27,"ワカクサコーン":18,"ずっしりカボチャ":20}
-    },
-    {
-      name:"じならしワカモレチップス",
-      category:"サラダ",
-      items:{"ワカクサ大豆":22,"げきからハーブ":30,"ワカクサコーン":25,"つやつやアボカド":28}
-    },
-    {
-      name:"みつあつめチョコワッフル",
-      category:"デザート",
-      items:{"リラックスカカオ":21,"ピュアなオイル":28,"あまいミツ":38,"ワカクサコーン":28}
-    },
-    {
-      name:"ドキドキこわいかおパンケーキ",
-      category:"デザート",
-      items:{"とくせんエッグ":24,"あんみんトマト":29,"あまいミツ":32,"ずっしりカボチャ":18}
-    },
-    {
-      name:"ドオーのエクレア",
-      category:"デザート",
-      items:{"リラックスカカオ":30,"モーモーミルク":26,"あまいミツ":22,"めざましコーヒー":24}
-    }
-  ];
-    
-  const get = key => JSON.parse(localStorage.getItem(key) || "{}");
-  const save = (key,value) => localStorage.setItem(key,JSON.stringify(value));
-
-  let stock = get("sleepStock");
-  let plan = get("sleepPlan");
-
-  ingredients.forEach(i => {
-    if(stock[i] === undefined) stock[i] = 0;
-  });
-
-  recipes.forEach(r => {
-    if(plan[r.name] === undefined) plan[r.name] = 0;
-  });
-
-  function renderRecipes(){
-    const category = document.getElementById("sleepCategory").value;
-    const list = document.getElementById("sleepRecipes");
-    list.innerHTML = "";
-
-    recipes.filter(r => category === "all" || r.category === category)
-      .forEach(r => {
-        const div = document.createElement("div");
-        div.style.cssText = "padding:10px;border-bottom:1px solid #ddd;";
-        div.innerHTML = `
-          <strong>${r.name}</strong>
-          <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-            <span>週間回数</span>
-            <input type="number" min="0" max="21" value="${plan[r.name]}"
-              data-recipe="${r.name}" style="width:75px;padding:8px;">
-            <span>回</span>
-          </div>`;
-        list.appendChild(div);
-      });
-
-    list.querySelectorAll("input").forEach(input => {
-      input.addEventListener("change", () => {
-        plan[input.dataset.recipe] = Math.max(0,Number(input.value) || 0);
-        save("sleepPlan",plan);
-        renderTotals();
-      });
-    });
-  }
-
-  function calculate(){
-    const totals = {};
-    ingredients.forEach(i => totals[i] = 0);
-
-    recipes.forEach(r => {
-      const count = Number(plan[r.name] || 0);
-      Object.entries(r.items).forEach(([name,num]) => {
-        totals[name] += num * count;
-      });
-    });
-    return totals;
-  }
-
-  function renderTotals(){
-    const totals = calculate();
-    const box = document.getElementById("sleepTotals");
-    box.innerHTML = "";
-
-    ingredients.forEach(i => {
-      if(totals[i] > 0){
-        const shortage = Math.max(0,totals[i] - stock[i]);
-        const surplus = Math.max(0,stock[i] - totals[i]);
-        const div = document.createElement("div");
-        div.style.cssText = "padding:7px;border-bottom:1px solid #eee;";
-        div.innerHTML =
-          `<strong>${i}</strong><br>
-          必要 ${totals[i]}個 / 在庫 ${stock[i]}個<br>
-          ${shortage > 0
-            ? `<span style="color:#c33;">不足 ${shortage}個</span>`
-            : `<span style="color:#287b42;">不足なし・余剰 ${surplus}個</span>`}`;
-        box.appendChild(div);
-      }
-    });
-    if(!box.innerHTML) box.textContent = "料理回数を入力してください。";
-  }
-
-  function renderStock(){
-    const box = document.getElementById("sleepStock");
-    box.innerHTML = "";
-
-    ingredients.forEach(i => {
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee;";
-      row.innerHTML = `
-        <label>${i}</label>
-        <input type="number" min="0" value="${stock[i]}"
-          data-stock="${i}" style="width:80px;padding:7px;">`;
-      box.appendChild(row);
-    });
-
-    box.querySelectorAll("input").forEach(input => {
-      input.addEventListener("change", () => {
-        stock[input.dataset.stock] = Math.max(0,Number(input.value) || 0);
-        save("sleepStock",stock);
-        renderTotals();
-      });
-    });
-  }
-
-  function renderCookSelect(){
-    const select = document.getElementById("sleepCookRecipe");
-    select.innerHTML = "";
-    recipes.forEach(r => {
-      const option = document.createElement("option");
-      option.value = r.name;
-      option.textContent = r.name;
-      select.appendChild(option);
-    });
-  }
-
-  document.getElementById("sleepCook").addEventListener("click",() => {
-    const name = document.getElementById("sleepCookRecipe").value;
-    const recipe = recipes.find(r => r.name === name);
-    if(!recipe) return;
-
-    const missing = Object.entries(recipe.items)
-      .filter(([i,n]) => stock[i] < n);
-
-    if(missing.length){
-      document.getElementById("sleepMessage").textContent =
-        "食材が足りません：" +
-        missing.map(([i,n]) => `${i}あと${n-stock[i]}個`).join("、");
-      return;
-    }
-
-    Object.entries(recipe.items).forEach(([i,n]) => stock[i] -= n);
-    save("sleepStock",stock);
-    renderStock();
-    renderTotals();
-    document.getElementById("sleepMessage").textContent =
-      name + " の食材を消費しました！";
-  });
-
-  document.getElementById("sleepCategory")
-    .addEventListener("change",renderRecipes);
-
-  save("sleepStock",stock);
-  save("sleepPlan",plan);
-  renderRecipes();
-  renderTotals();
-  renderStock();
-  renderCookSelect();
+save("sleepStock",stock);
+save("sleepPlan",plan);
+renderSleep();
 })();
+
+// 初期表示
+renderBlood();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </body>
-<!-- Pokemon Sleep calculator will be added here -->
- </html>
+</html>
