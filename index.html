@@ -1,0 +1,204 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#26364d">
+<title>MY TOOLBOX</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+  background:#f3f5f8;
+  color:#26364d;
+}
+header {
+  background:#26364d;
+  color:white;
+  padding:25px 20px;
+}
+header h1 { margin:0; font-size:25px; }
+header p { margin:6px 0 0; color:#cbd5e1; font-size:13px; }
+main { padding:18px; max-width:600px; margin:auto; }
+.card {
+  background:white;
+  padding:18px;
+  border-radius:15px;
+  margin-bottom:14px;
+  box-shadow:0 2px 8px #0000000c;
+}
+.card h2 { margin:0 0 12px; font-size:18px; }
+.grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+button {
+  border:0;
+  border-radius:10px;
+  padding:13px;
+  font-size:15px;
+  background:#e9eef5;
+  color:#26364d;
+  cursor:pointer;
+}
+.menu {
+  min-height:105px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:9px;
+  font-weight:bold;
+}
+.menu span { font-size:25px; }
+.primary { background:#26364d; color:white; }
+input, textarea {
+  width:100%;
+  border:1px solid #d5dce5;
+  border-radius:9px;
+  padding:12px;
+  font-size:16px;
+  margin:5px 0 10px;
+  background:white;
+}
+textarea { min-height:130px; resize:vertical; }
+.item {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:11px 0;
+  border-bottom:1px solid #eee;
+}
+.item span { flex:1; overflow-wrap:anywhere; }
+.item button { padding:7px 10px; }
+.done { text-decoration:line-through; color:#999; }
+.hidden { display:none; }
+.back { margin-bottom:15px; }
+footer { text-align:center; color:#999; padding:20px; font-size:12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MY TOOLBOX</h1>
+  <p>あなた専用の便利ツール</p>
+</header>
+
+<main>
+<section id="home">
+  <div class="card">
+    <h2>🏠 マイホーム</h2>
+    <p>自分だけの便利な道具箱へようこそ！</p>
+  </div>
+  <div class="grid">
+    <button class="menu" onclick="show('memo')">
+      <span>📝</span>メモ帳
+    </button>
+    <button class="menu" onclick="show('list')">
+      <span>☑️</span>チェックリスト
+    </button>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>📌 お知らせ</h2>
+    <p>メモやリストはこのiPhoneに保存されます。</p>
+  </div>
+</section>
+
+<section id="memo" class="hidden">
+  <button class="back" onclick="show('home')">← ホームへ戻る</button>
+  <div class="card">
+    <h2>📝 メモ帳</h2>
+    <textarea id="memoText" placeholder="自由にメモを入力してください"></textarea>
+    <button class="primary" onclick="saveMemo()">保存する</button>
+    <p id="memoStatus"></p>
+  </div>
+</section>
+
+<section id="list" class="hidden">
+  <button class="back" onclick="show('home')">← ホームへ戻る</button>
+  <div class="card">
+    <h2>☑️ チェックリスト</h2>
+    <input id="newItem" placeholder="項目を入力してください">
+    <button class="primary" onclick="addItem()">追加する</button>
+    <div id="items"></div>
+  </div>
+</section>
+</main>
+
+<footer>MY TOOLBOX © 2026</footer>
+
+<script>
+function show(id) {
+  document.querySelectorAll('main section').forEach(s => {
+    s.classList.add('hidden');
+  });
+  document.getElementById(id).classList.remove('hidden');
+}
+
+const memoText = document.getElementById('memoText');
+memoText.value = localStorage.getItem('myMemo') || '';
+
+function saveMemo() {
+  localStorage.setItem('myMemo', memoText.value);
+  document.getElementById('memoStatus').textContent = '保存しました！';
+}
+
+let items = JSON.parse(localStorage.getItem('myItems') || '[]');
+
+function saveItems() {
+  localStorage.setItem('myItems', JSON.stringify(items));
+  renderItems();
+}
+
+function addItem() {
+  const input = document.getElementById('newItem');
+  const value = input.value.trim();
+  if (!value) return;
+  items.push({text:value, done:false});
+  input.value = '';
+  saveItems();
+}
+
+function toggleItem(index) {
+  items[index].done = !items[index].done;
+  saveItems();
+}
+
+function deleteItem(index) {
+  items.splice(index,1);
+  saveItems();
+}
+
+function renderItems() {
+  document.getElementById('items').innerHTML = '';
+  items.forEach((item,index) => {
+    const div = document.createElement('div');
+    div.className = 'item';
+
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = item.done;
+    check.style.width = '22px';
+    check.style.margin = '0';
+    check.addEventListener('change', () => toggleItem(index));
+
+    const span = document.createElement('span');
+    span.textContent = item.text;
+    if (item.done) span.className = 'done';
+
+    const del = document.createElement('button');
+    del.textContent = '削除';
+    del.addEventListener('click', () => deleteItem(index));
+
+    div.append(check,span,del);
+    document.getElementById('items').appendChild(div);
+  });
+}
+
+renderItems();
+</script>
+</body>
+</html>
