@@ -505,28 +505,91 @@ totals[name]+=num*count;
 return totals;
 }
 
+
 function renderTotals(){
-const totals=calculate();
-const box=document.getElementById("sleepTotals");
-box.innerHTML="";
-ingredients.forEach(i=>{
-if(totals[i]>0){
-const shortage=Math.max(0,totals[i]-stock[i]);
-const surplus=Math.max(0,stock[i]-totals[i]);
-const div=document.createElement("div");
-div.className="sleep-result";
-const title=document.createElement("strong");
-title.textContent=i;
-const detail=document.createElement("div");
-detail.textContent="必要 "+totals[i]+"個 / 在庫 "+stock[i]+"個";
-const result=document.createElement("div");
-result.style.color=shortage>0?"#c33":"#287b42";
-result.textContent=shortage>0?"不足 "+shortage+"個":"不足なし・余剰 "+surplus+"個";
-div.append(title,detail,result);
-box.appendChild(div);
-}
-});
-if(!box.innerHTML)box.textContent="料理回数を入力してください。";
+  const totals=calculate();
+  const box=document.getElementById("sleepTotals");
+  box.innerHTML="";
+
+  // 全食材の合計を計算
+  const totalNeeded=ingredients.reduce((sum,i)=>sum+totals[i],0);
+  const totalStock=ingredients.reduce((sum,i)=>sum+stock[i],0);
+  const totalUsable=ingredients.reduce(
+    (sum,i)=>sum+Math.max(0,stock[i]-totals[i]),0
+  );
+
+  // 合計表示
+  const summary=document.createElement("div");
+  summary.style.display="grid";
+  summary.style.gridTemplateColumns="1fr 1fr";
+  summary.style.gap="8px";
+  summary.style.marginBottom="14px";
+
+  const summaryItems=[
+    ["週間必要数",totalNeeded,"#26364d"],
+    ["現在の所持数",totalStock,"#26364d"],
+    ["今使ってOK",totalUsable,"#287b42"]
+  ];
+
+  summaryItems.forEach(([label,value,color],index)=>{
+    const div=document.createElement("div");
+    div.style.background="white";
+    div.style.padding="12px";
+    div.style.borderRadius="10px";
+    if(index===2)div.style.gridColumn="1/-1";
+
+    const title=document.createElement("div");
+    title.style.fontSize="12px";
+    title.style.color="#777";
+    title.textContent=label;
+
+    const number=document.createElement("strong");
+    number.style.fontSize="23px";
+    number.style.color=color;
+    number.textContent=value+"個";
+
+    div.append(title,number);
+    summary.appendChild(div);
+  });
+
+  box.appendChild(summary);
+
+  // 食材ごとの一覧
+  const heading=document.createElement("strong");
+  heading.textContent="📋 食材別の内訳";
+  box.appendChild(heading);
+
+  ingredients.forEach(i=>{
+    if(totals[i]>0){
+      const shortage=Math.max(0,totals[i]-stock[i]);
+      const usable=Math.max(0,stock[i]-totals[i]);
+
+      const div=document.createElement("div");
+      div.className="sleep-result";
+
+      const title=document.createElement("strong");
+      title.textContent=i;
+
+      const detail=document.createElement("div");
+      detail.textContent=
+        "必要 "+totals[i]+"個 ／ 所持 "+stock[i]+"個";
+
+      const result=document.createElement("div");
+      result.style.color=shortage>0?"#c33":"#287b42";
+      result.textContent=
+        "今使ってOK "+usable+"個"+
+        (shortage>0?" ／ 不足 "+shortage+"個":" ／ 不足なし");
+
+      div.append(title,detail,result);
+      box.appendChild(div);
+    }
+  });
+
+  if(totalNeeded===0){
+    const empty=document.createElement("p");
+    empty.textContent="料理回数を入力してください。";
+    box.appendChild(empty);
+  }
 }
 
 function renderStock(){
