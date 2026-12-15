@@ -77,6 +77,33 @@ canvas{width:100%;height:230px;display:block}
 <h2>📌 お知らせ</h2>
 <p>メモ・血圧・食材在庫はこのブラウザに保存されます。</p>
 </div>
+
+<div class="card">
+  <h2>💾 データ管理</h2>
+  <p class="small">メモ・血圧・ポケスリのデータを保存、復元できます。</p>
+  <button class="primary" style="width:100%;margin-bottom:10px" onclick="exportBackup()">
+    📥 バックアップを保存
+  </button>
+  <button style="width:100%" onclick="document.getElementById('backupFile').click()">
+    📂 バックアップを読み込む
+  </button>
+  <input id="backupFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
+  <p id="backupStatus" class="status"></p>
+</div>
+
+<div class="card">
+  <h2>💾 データ管理</h2>
+  <p class="small">メモ・血圧・ポケスリのデータを保存、復元できます。</p>
+  <button class="primary" style="width:100%;margin-bottom:10px" onclick="exportBackup()">
+    📥 バックアップを保存
+  </button>
+  <button style="width:100%" onclick="document.getElementById('backupFile').click()">
+    📂 バックアップを読み込む
+  </button>
+  <input id="backupFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
+  <p id="backupStatus" class="status"></p>
+</div>
+
 </section>
 
 <!-- メモ帳 -->
@@ -580,6 +607,142 @@ save("sleepStock",stock);
 save("sleepPlan",plan);
 renderSleep();
 })();
+
+// バックアップ保存
+function exportBackup(){
+  const data={
+    app:"MY TOOLBOX",
+    version:1,
+    createdAt:new Date().toISOString(),
+    myMemo:localStorage.getItem("myMemo")||"",
+    myBloodRecords:JSON.parse(localStorage.getItem("myBloodRecords")||"[]"),
+    sleepStock:JSON.parse(localStorage.getItem("sleepStock")||"{}"),
+    sleepPlan:JSON.parse(localStorage.getItem("sleepPlan")||"{}")
+  };
+
+  const blob=new Blob(
+    [JSON.stringify(data,null,2)],
+    {type:"application/json"}
+  );
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  const date=new Date().toISOString().slice(0,10);
+
+  a.href=url;
+  a.download="MY_TOOLBOX_backup_"+date+".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+  document.getElementById("backupStatus").textContent=
+    "バックアップファイルを作成しました！";
+}
+
+// バックアップ読み込み
+function importBackup(event){
+  const file=event.target.files[0];
+  if(!file)return;
+
+  const status=document.getElementById("backupStatus");
+  const reader=new FileReader();
+
+  reader.onload=function(){
+    try{
+      const data=JSON.parse(reader.result);
+
+      const isObject=v=>
+        v!==null && typeof v==="object" && !Array.isArray(v);
+
+      if(
+        data.app!=="MY TOOLBOX" ||
+        data.version!==1 ||
+        typeof data.myMemo!=="string" ||
+        !Array.isArray(data.myBloodRecords) ||
+        !isObject(data.sleepStock) ||
+        !isObject(data.sleepPlan)
+      ){
+        throw new Error("形式が違います");
+      }
+
+      const validRecords=data.myBloodRecords.every(r=>
+        isObject(r) &&
+        typeof r.date==="string" &&
+        Number.isFinite(Number(r.sys)) &&
+        Number.isFinite(Number(r.dia)) &&
+        Number.isFinite(Number(r.pulse))
+      );
+
+      const validStock=Object.values(data.sleepStock).every(v=>
+        Number.isFinite(Number(v)) && Number(v)>=0
+      );
+
+      const validPlan=Object.values(data.sleepPlan).every(v=>
+        Number.isFinite(Number(v)) && Number(v)>=0
+      );
+
+      if(!validRecords || !validStock || !validPlan){
+        throw new Error("データに不正な値があります");
+      }
+
+      if(!confirm(
+        "現在のメモ・血圧記録・ポケスリ在庫・料理計画を、バックアップの内容で上書きします。\nよろしいですか？"
+      )){
+        event.target.value="";
+        return;
+      }
+
+      // 復元前のデータを一時退避
+      const keys=[
+        "myMemo",
+        "myBloodRecords",
+        "sleepStock",
+        "sleepPlan"
+      ];
+      const oldData={};
+
+      keys.forEach(k=>{
+        oldData[k]=localStorage.getItem(k);
+      });
+
+      try{
+        localStorage.setItem("myMemo",data.myMemo);
+        localStorage.setItem("myBloodRecords",JSON.stringify(data.myBloodRecords));
+        localStorage.setItem("sleepStock",JSON.stringify(data.sleepStock));
+        localStorage.setItem("sleepPlan",JSON.stringify(data.sleepPlan));
+      }catch(e){
+        keys.forEach(k=>{
+          if(oldData[k]===null)localStorage.removeItem(k);
+          else localStorage.setItem(k,oldData[k]);
+        });
+        throw e;
+      }
+
+      // 画面にも反映
+      memoText.value=data.myMemo;
+      bloodRecords=data.myBloodRecords;
+      renderBlood();
+      renderSleep();
+
+      status.textContent="バックアップを復元しました！";
+      alert("復元が完了しました！");
+    }catch(e){
+      status.textContent="読み込みに失敗しました。バックアップファイルを確認してください。";
+      alert("このファイルは読み込めませんでした。");
+    }
+
+    event.target.value="";
+  };
+
+  reader.onerror=function(){
+    status.textContent="ファイルを読み込めませんでした。";
+    event.target.value="";
+  };
+
+  reader.readAsText(file);
+}
 
 // 初期表示
 renderBlood();
