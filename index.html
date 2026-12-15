@@ -91,19 +91,6 @@ canvas{width:100%;height:230px;display:block}
   <p id="backupStatus" class="status"></p>
 </div>
 
-<div class="card">
-  <h2>💾 データ管理</h2>
-  <p class="small">メモ・血圧・ポケスリのデータを保存、復元できます。</p>
-  <button class="primary" style="width:100%;margin-bottom:10px" onclick="exportBackup()">
-    📥 バックアップを保存
-  </button>
-  <button style="width:100%" onclick="document.getElementById('backupFile').click()">
-    📂 バックアップを読み込む
-  </button>
-  <input id="backupFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
-  <p id="backupStatus" class="status"></p>
-</div>
-
 </section>
 
 <!-- メモ帳 -->
