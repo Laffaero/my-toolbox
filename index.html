@@ -242,8 +242,8 @@ document.getElementById('ocrStatus').textContent='写真を選択しました。
 });
 
 
-// 液晶の指定領域を拡大してOCR用画像を作る
-function makeBloodCrop(img, region) {
+// 血圧計の液晶を切り抜き、複数の濃度で画像処理
+function makeBloodCrop(img, region, threshold) {
   const lcd = {
     x: 0.21,
     y: 0.155,
@@ -257,28 +257,77 @@ function makeBloodCrop(img, region) {
   const sh = img.height * lcd.h * region.h;
 
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(sw * 3);
-  canvas.height = Math.round(sh * 3);
+  canvas.width = Math.round(sw * 5);
+  canvas.height = Math.round(sh * 5);
 
   const ctx = canvas.getContext('2d');
-  ctx.filter = 'grayscale(1) contrast(180%)';
-  ctx.drawImage(img, sx, sy, sw, sh,
-    0, 0, canvas.width, canvas.height);
-  ctx.filter = 'none';
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    img, sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height
+  );
+
+  const imageData = ctx.getImageData(
+    0, 0, canvas.width, canvas.height
+  );
+
+  const pixels = imageData.data;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const gray =
+      pixels[i] * 0.299 +
+      pixels[i + 1] * 0.587 +
+      pixels[i + 2] * 0.114;
+
+    const value = gray < threshold ? 0 : 255;
+
+    pixels[i] = value;
+    pixels[i + 1] = value;
+    pixels[i + 2] = value;
+  }
+
+  ctx.putImageData(imageData, 0, 0);
 
   return canvas;
 }
 
-// OCR結果から数値候補を抽出
+// OCR結果から数値を抽出
 function extractBloodNumber(text, min, max) {
-  const normalized = text.replace(/\s/g, '');
-  const candidates = normalized.match(/\d{2,3}/g) || [];
+  const normalized = text
+    .replace(/[０-９]/g, c =>
+      String.fromCharCode(c.charCodeAt(0) - 0xFEE0)
+    )
+    .replace(/[^\d]/g, '');
 
-  const valid = candidates
-    .map(Number)
-    .filter(n => n >= min && n <= max);
+  if (!/^\d{2,3}$/.test(normalized)) {
+    return null;
+  }
 
-  return valid.length ? valid[0] : null;
+  const value = Number(normalized);
+
+  return value >= min && value <= max
+    ? value
+    : null;
+}
+
+// 複数の画像処理結果から多数決
+function getBloodConsensus(results) {
+  const counts = {};
+
+  results.forEach(value => {
+    if (value !== null) {
+      counts[value] = (counts[value] || 0) + 1;
+    }
+  });
+
+  const sorted = Object.entries(counts)
+    .sort((a, b) => b[1] - a[1]);
+
+  if (!sorted.length || Number(sorted[0][1]) < 2) {
+    return null;
+  }
+
+  return Number(sorted[0][0]);
 }
 
 // 血圧写真の読み取り
@@ -290,7 +339,7 @@ async function readPhoto() {
 
   if (!window.Tesseract) {
     status.textContent =
-      '文字認識ライブラリを読み込めません。通信環境を確認してください。';
+      '文字認識ライブラリを読み込めません。';
     return;
   }
 
@@ -298,6 +347,7 @@ async function readPhoto() {
   status.textContent = '写真を準備しています…';
 
   let imageUrl = null;
+  let worker = null;
 
   try {
     const img = new Image();
@@ -309,7 +359,7 @@ async function readPhoto() {
       img.src = imageUrl;
     });
 
-    // 血圧計の3つの表示位置を個別に指定
+    // CHUN2701の液晶表示位置
     const regions = [
       {
         name: '最高血圧',
@@ -326,6 +376,124 @@ async function readPhoto() {
         x: 0.58, y: 0.62, w: 0.40, h: 0.30,
         min: 30, max: 200
       }
+    ];
+
+    // OCRエンジンを起動
+    worker = await Tesseract.createWorker(
+      'eng',
+      1,
+      {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            status.textContent =
+              '数字を解析しています… ' +
+              Math.round(m.progress * 100) + '%';
+          }
+        }
+      }
+    );
+
+    await worker.setParameters({
+      tessedit_char_whitelist: '0123456789',
+      tessedit_pageseg_mode: '7'
+    });
+
+    const results = [];
+
+    // 3つの表示を個別に解析
+    for (let i = 0; i < regions.length; i++) {
+      const region = regions[i];
+
+      status.textContent =
+        region.name + 'を解析中… (' + (i + 1) + '/3)';
+
+      const candidates = [];
+
+      // 画像の濃度を3種類試す
+      for (const threshold of [110, 150, 190]) {
+        const crop = makeBloodCrop(
+          img,
+          region,
+          threshold
+        );
+
+        const result = await worker.recognize(crop);
+
+        const value = extractBloodNumber(
+          result.data.text,
+          region.min,
+          region.max
+        );
+
+        candidates.push(value);
+      }
+
+      const value = getBloodConsensus(candidates);
+
+      results.push(value);
+
+      console.log(
+        region.name,
+        '読み取り候補:',
+        candidates,
+        '採用値:',
+        value
+      );
+    }
+
+    const [sys, dia, pulse] = results;
+
+    // 認識結果を入力欄に反映
+    document.getElementById('sys').value =
+      sys !== null ? sys : '';
+
+    document.getElementById('dia').value =
+      dia !== null ? dia : '';
+
+    document.getElementById('pulse').value =
+      pulse !== null ? pulse : '';
+
+    // 全項目の整合性確認
+    if (
+      sys !== null &&
+      dia !== null &&
+      pulse !== null &&
+      sys > dia
+    ) {
+      status.textContent =
+        '読み取り候補：最高 ' + sys +
+        ' / 最低 ' + dia +
+        ' / 脈拍 ' + pulse +
+        '。写真と照合してから保存してください。';
+
+    } else {
+      status.textContent =
+        '一部の数値を確定できませんでした。' +
+        '最高：' + (sys ?? '未認識') +
+        ' / 最低：' + (dia ?? '未認識') +
+        ' / 脈拍：' + (pulse ?? '未認識') +
+        '。写真を確認して手入力してください。';
+    }
+
+  } catch (e) {
+    console.error('血圧OCRエラー:', e);
+
+    status.textContent =
+      '読み取りに失敗しました。通信環境を確認してください。';
+
+  } finally {
+    if (worker) {
+      await worker.terminate();
+    }
+
+    if (imageUrl) {
+      URL.revokeObjectURL(imageUrl);
+    }
+
+    button.disabled = false;
+  }
+}
+
     ];
 
     const results = [];
