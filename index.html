@@ -27,7 +27,7 @@ textarea{min-height:130px;resize:vertical}
 .back{margin-bottom:15px}
 footer{text-align:center;color:#999;padding:20px;font-size:12px}
 .small{font-size:12px;color:#888}
-.status{font-size:13px;color:#52657d}
+.status{font-size:13px;color:#52657d;line-height:1.6;overflow-wrap:anywhere}
 .item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #eee}
 .item span{flex:1;overflow-wrap:anywhere}
 .item button{padding:7px 10px}
@@ -51,13 +51,14 @@ canvas{width:100%;height:230px;display:block}
 .sleep-stock-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #eee;font-size:13px}
 .sleep-stock-row input{width:85px;margin:0;padding:7px}
 .sleep-result{padding:8px 0;border-bottom:1px solid #eee;font-size:13px}
+.ocr-debug{background:#f3f5f8;border-radius:9px;padding:10px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-height:250px;overflow:auto}
 </style>
 </head>
 <body>
 
 <header>
 <h1>MY TOOLBOX</h1>
-<p>あなた専用の便利ツール</p>
+<p>あなた専用の便利な道具箱</p>
 </header>
 
 <main>
@@ -77,20 +78,14 @@ canvas{width:100%;height:230px;display:block}
 <h2>📌 お知らせ</h2>
 <p>メモ・血圧・食材在庫はこのブラウザに保存されます。</p>
 </div>
-
 <div class="card">
-  <h2>💾 データ管理</h2>
-  <p class="small">メモ・血圧・ポケスリのデータを保存、復元できます。</p>
-  <button class="primary" style="width:100%;margin-bottom:10px" onclick="exportBackup()">
-    📥 バックアップを保存
-  </button>
-  <button style="width:100%" onclick="document.getElementById('backupFile').click()">
-    📂 バックアップを読み込む
-  </button>
-  <input id="backupFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
-  <p id="backupStatus" class="status"></p>
+<h2>💾 データ管理</h2>
+<p class="small">メモ・血圧・ポケスリのデータを保存、復元できます。</p>
+<button class="primary" style="width:100%;margin-bottom:10px" onclick="exportBackup()">📥 バックアップを保存</button>
+<button style="width:100%" onclick="document.getElementById('backupFile').click()">📂 バックアップを読み込む</button>
+<input id="backupFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
+<p id="backupStatus" class="status"></p>
 </div>
-
 </section>
 
 <!-- メモ帳 -->
@@ -115,6 +110,10 @@ canvas{width:100%;height:230px;display:block}
 <img id="preview" class="photo-preview hidden" alt="血圧計の写真">
 <button id="readButton" class="primary" style="width:100%" onclick="readPhoto()" disabled>数値を読み取る</button>
 <p id="ocrStatus" class="status"></p>
+<details>
+<summary class="small">OCR診断情報</summary>
+<pre id="ocrDebug" class="ocr-debug">まだ読み取りを行っていません。</pre>
+</details>
 <div class="notice">
 写真の数字をOCRで認識します。認識結果は候補です。必ず血圧計の表示と照らし合わせてから保存してください。
 </div>
@@ -198,6 +197,9 @@ canvas{width:100%;height:230px;display:block}
 </main>
 <footer>MY TOOLBOX © 2026</footer>
 
+<!-- OCRライブラリ -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
 <script>
 // 共通画面切り替え
 function show(id){
@@ -210,6 +212,7 @@ if(id==='sleepCalc')renderSleep();
 // メモ帳
 const memoText=document.getElementById('memoText');
 memoText.value=localStorage.getItem('myMemo')||'';
+
 function saveMemo(){
 localStorage.setItem('myMemo',memoText.value);
 document.getElementById('memoStatus').textContent='保存しました！';
@@ -230,6 +233,7 @@ document.getElementById('measuredAt').value=local.toISOString().slice(0,16);
 setCurrentDate();
 
 let selectedPhoto=null;
+
 document.getElementById('photoInput').addEventListener('change',function(e){
 const file=e.target.files[0];
 if(!file)return;
@@ -239,258 +243,293 @@ preview.src=URL.createObjectURL(file);
 preview.classList.remove('hidden');
 document.getElementById('readButton').disabled=false;
 document.getElementById('ocrStatus').textContent='写真を選択しました。読み取りボタンを押してください。';
+document.getElementById('ocrDebug').textContent='読み取り待ちです。';
 });
 
+// 写真を読み込み
+function loadPhoto(file){
+return new Promise((resolve,reject)=>{
+const img=new Image();
+const url=URL.createObjectURL(file);
+img.onload=()=>resolve({img,url});
+img.onerror=()=>reject(new Error('写真を開けませんでした。'));
+img.src=url;
+});
+}
 
-// 血圧計の液晶を切り抜き、複数の濃度で画像処理
-function makeBloodCrop(img, region, threshold) {
-  const lcd = {
-    x: 0.21,
-    y: 0.155,
-    w: 0.45,
-    h: 0.405
+// 画像の切り抜きと濃度調整
+function makeBloodCrop(img,region,threshold){
+  // CHUN2701の液晶部分。写真全体に対する割合
+  const lcd={
+    x:0.25,
+    y:0.16,
+    w:0.48,
+    h:0.43
   };
 
-  const sx = img.width * (lcd.x + lcd.w * region.x);
-  const sy = img.height * (lcd.y + lcd.h * region.y);
-  const sw = img.width * lcd.w * region.w;
-  const sh = img.height * lcd.h * region.h;
+  const sx=img.width*(lcd.x+lcd.w*region.x);
+  const sy=img.height*(lcd.y+lcd.h*region.y);
+  const sw=img.width*lcd.w*region.w;
+  const sh=img.height*lcd.h*region.h;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(sw * 5);
-  canvas.height = Math.round(sh * 5);
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(sw*5));
+  canvas.height=Math.max(1,Math.round(sh*5));
 
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+
   ctx.drawImage(
-    img, sx, sy, sw, sh,
-    0, 0, canvas.width, canvas.height
+    img,
+    sx,sy,sw,sh,
+    0,0,canvas.width,canvas.height
   );
 
-  const imageData = ctx.getImageData(
-    0, 0, canvas.width, canvas.height
-  );
+  const imageData=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const pixels=imageData.data;
 
-  const pixels = imageData.data;
+  for(let i=0;i<pixels.length;i+=4){
+    const gray=
+      pixels[i]*0.299+
+      pixels[i+1]*0.587+
+      pixels[i+2]*0.114;
 
-  for (let i = 0; i < pixels.length; i += 4) {
-    const gray =
-      pixels[i] * 0.299 +
-      pixels[i + 1] * 0.587 +
-      pixels[i + 2] * 0.114;
+    // 少しコントラストを強めてから二値化
+    const adjusted=Math.max(0,Math.min(255,(gray-90)*1.45+90));
+    const value=adjusted<threshold?0:255;
 
-    const value = gray < threshold ? 0 : 255;
-
-    pixels[i] = value;
-    pixels[i + 1] = value;
-    pixels[i + 2] = value;
+    pixels[i]=value;
+    pixels[i+1]=value;
+    pixels[i+2]=value;
+    pixels[i+3]=255;
   }
 
-  ctx.putImageData(imageData, 0, 0);
-
+  ctx.putImageData(imageData,0,0);
   return canvas;
 }
 
-// OCR結果から数値を抽出
-function extractBloodNumber(text, min, max) {
-  const normalized = text
-    .replace(/[０-９]/g, c =>
-      String.fromCharCode(c.charCodeAt(0) - 0xFEE0)
-    )
-    .replace(/[^\d]/g, '');
+// OCR文字から数値を取り出す
+function extractBloodNumber(text,min,max){
+  const normalized=String(text||'')
+    .replace(/[０-９]/g,c=>
+      String.fromCharCode(c.charCodeAt(0)-0xFEE0)
+    );
 
-  if (!/^\d{2,3}$/.test(normalized)) {
-    return null;
-  }
+  const groups=normalized.match(/\d{2,3}/g)||[];
 
-  const value = Number(normalized);
+  const values=groups
+    .map(v=>Number(v))
+    .filter(v=>v>=min&&v<=max);
 
-  return value >= min && value <= max
-    ? value
-    : null;
+  if(!values.length)return null;
+
+  // 画面の一領域から複数候補が出た場合は最初の候補を使う
+  return values[0];
 }
 
-// 複数の画像処理結果から多数決
-function getBloodConsensus(results) {
-  const counts = {};
+// 複数候補から値を選ぶ
+function getBloodConsensus(results){
+  const valid=results.filter(r=>r.value!==null);
+  if(!valid.length)return null;
 
-  results.forEach(value => {
-    if (value !== null) {
-      counts[value] = (counts[value] || 0) + 1;
-    }
+  const counts={};
+
+  valid.forEach(r=>{
+    counts[r.value]=(counts[r.value]||0)+1;
   });
 
-  const sorted = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1]);
+  const sorted=Object.entries(counts)
+    .sort((a,b)=>{
+      if(b[1]!==a[1])return b[1]-a[1];
+      return b[0]-a[0];
+    });
 
-  if (!sorted.length || Number(sorted[0][1]) < 2) {
-    return null;
-  }
+  const best=Number(sorted[0][0]);
+  const count=Number(sorted[0][1]);
 
-  return Number(sorted[0][0]);
+  // 2回以上一致すれば採用
+  if(count>=2)return best;
+
+  // 一致しない場合も、認識候補が1つだけなら採用
+  const unique=[...new Set(valid.map(r=>r.value))];
+  if(unique.length===1)return unique[0];
+
+  // 1回ずつ異なる場合は誤認識の可能性があるため未確定
+  return null;
+}
+
+// Tesseractが利用できるか確認
+async function ensureTesseract(){
+  if(window.Tesseract)return window.Tesseract;
+
+  throw new Error('OCRライブラリを読み込めません。ページを再読み込みしてください。');
 }
 
 // 血圧写真の読み取り
-async function readPhoto() {
-  if (!selectedPhoto) return;
+async function readPhoto(){
+  if(!selectedPhoto)return;
 
-  const button = document.getElementById('readButton');
-  const status = document.getElementById('ocrStatus');
+  const button=document.getElementById('readButton');
+  const status=document.getElementById('ocrStatus');
+  const debug=document.getElementById('ocrDebug');
 
-  if (!window.Tesseract) {
-    status.textContent =
-      '文字認識ライブラリを読み込めません。';
-    return;
-  }
+  button.disabled=true;
+  status.textContent='写真を準備しています…';
+  debug.textContent='OCR処理を開始します。';
 
-  button.disabled = true;
-  status.textContent = '写真を準備しています…';
+  let worker=null;
+  let imageUrl=null;
 
-  let imageUrl = null;
-  let worker = null;
+  try{
+    const TesseractLib=await ensureTesseract();
 
-  try {
-    const img = new Image();
-    imageUrl = URL.createObjectURL(selectedPhoto);
+    const loaded=await loadPhoto(selectedPhoto);
+    const img=loaded.img;
+    imageUrl=loaded.url;
 
-    await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = reject;
-      img.src = imageUrl;
-    });
+    debug.textContent=
+      '写真サイズ：'+img.width+' × '+img.height+'\n';
 
-    // CHUN2701の液晶表示位置
-    const regions = [
+    const regions=[
       {
-        name: '最高血圧',
-        x: 0.27, y: 0.04, w: 0.70, h: 0.31,
-        min: 50, max: 260
+        name:'最高血圧',
+        x:0.12,y:0.03,w:0.86,h:0.35,
+        min:50,max:260
       },
       {
-        name: '最低血圧',
-        x: 0.37, y: 0.34, w: 0.60, h: 0.30,
-        min: 30, max: 200
+        name:'最低血圧',
+        x:0.30,y:0.33,w:0.69,h:0.34,
+        min:30,max:200
       },
       {
-        name: '脈拍',
-        x: 0.58, y: 0.62, w: 0.40, h: 0.30,
-        min: 30, max: 200
+        name:'脈拍',
+        x:0.52,y:0.63,w:0.46,h:0.33,
+        min:30,max:200
       }
     ];
 
-    // OCRエンジンを起動
-    worker = await Tesseract.createWorker(
+    status.textContent='文字認識エンジンを起動しています…';
+
+    worker=await TesseractLib.createWorker(
       'eng',
       1,
       {
-        logger: m => {
-          if (m.status === 'recognizing text') {
-            status.textContent =
-              '数字を解析しています… ' +
-              Math.round(m.progress * 100) + '%';
+        logger:m=>{
+          if(m.status==='recognizing text'){
+            status.textContent=
+              '数字を解析しています… '+
+              Math.round(m.progress*100)+'%';
           }
         }
       }
     );
 
     await worker.setParameters({
-      tessedit_char_whitelist: '0123456789',
-      tessedit_pageseg_mode: '7'
+      tessedit_char_whitelist:'0123456789',
+      tessedit_pageseg_mode:'7',
+      preserve_interword_spaces:'1'
     });
 
-    const results = [];
+    const finalResults=[];
+    const debugLines=[];
 
-    // 3つの表示を個別に解析
-    for (let i = 0; i < regions.length; i++) {
-      const region = regions[i];
+    for(let i=0;i<regions.length;i++){
+      const region=regions[i];
+      const candidates=[];
 
-      status.textContent =
-        region.name + 'を解析中… (' + (i + 1) + '/3)';
+      status.textContent=
+        region.name+'を解析中… ('+(i+1)+'/3)';
 
-      const candidates = [];
+      for(const threshold of [125,155,185]){
+        const crop=makeBloodCrop(img,region,threshold);
 
-      // 画像の濃度を3種類試す
-      for (const threshold of [110, 150, 190]) {
-        const crop = makeBloodCrop(
-          img,
-          region,
-          threshold
-        );
+        const result=await worker.recognize(crop);
+        const raw=result.data.text||'';
+        const confidence=Math.round(result.data.confidence||0);
 
-        const result = await worker.recognize(crop);
-
-        const value = extractBloodNumber(
-          result.data.text,
+        const value=extractBloodNumber(
+          raw,
           region.min,
           region.max
         );
 
-        candidates.push(value);
+        candidates.push({
+          value,
+          confidence,
+          raw:raw.replace(/\s+/g,' ').trim(),
+          threshold
+        });
       }
 
-      const value = getBloodConsensus(candidates);
+      const value=getBloodConsensus(candidates);
+      finalResults.push(value);
 
-      results.push(value);
-
-      console.log(
-        region.name,
-        '読み取り候補:',
-        candidates,
-        '採用値:',
-        value
+      debugLines.push(
+        '【'+region.name+'】',
+        ...candidates.map(c=>
+          '濃度'+c.threshold+
+          '：認識「'+(c.raw||'空欄')+
+          '」 候補='+ (c.value===null?'なし':c.value)+
+          ' 信頼度='+c.confidence
+        ),
+        '採用値：'+(value===null?'未確定':value),
+        ''
       );
     }
 
-    const [sys, dia, pulse] = results;
+    debug.textContent+=debugLines.join('\n');
 
-    // 認識結果を入力欄に反映
-    document.getElementById('sys').value =
-      sys !== null ? sys : '';
+    const [sys,dia,pulse]=finalResults;
 
-    document.getElementById('dia').value =
-      dia !== null ? dia : '';
+    document.getElementById('sys').value=
+      sys!==null?sys:'';
 
-    document.getElementById('pulse').value =
-      pulse !== null ? pulse : '';
+    document.getElementById('dia').value=
+      dia!==null?dia:'';
 
-    // 全項目の整合性確認
-    if (
-      sys !== null &&
-      dia !== null &&
-      pulse !== null &&
-      sys > dia
-    ) {
-      status.textContent =
-        '読み取り候補：最高 ' + sys +
-        ' / 最低 ' + dia +
-        ' / 脈拍 ' + pulse +
+    document.getElementById('pulse').value=
+      pulse!==null?pulse:'';
+
+    if(sys!==null&&dia!==null&&pulse!==null&&sys>dia){
+      status.textContent=
+        '読み取り候補：最高 '+sys+
+        ' / 最低 '+dia+
+        ' / 脈拍 '+pulse+
         '。写真と照合してから保存してください。';
-
-    } else {
-      status.textContent =
-        '一部の数値を確定できませんでした。' +
-        '最高：' + (sys ?? '未認識') +
-        ' / 最低：' + (dia ?? '未認識') +
-        ' / 脈拍：' + (pulse ?? '未認識') +
-        '。写真を確認して手入力してください。';
+    }else{
+      status.textContent=
+        '一部の数値を確定できませんでした。'+
+        '最高：'+(sys??'未認識')+
+        ' / 最低：'+(dia??'未認識')+
+        ' / 脈拍：'+(pulse??'未認識')+
+        '。診断情報を確認してください。';
     }
 
-  } catch (e) {
-    console.error('血圧OCRエラー:', e);
+  }catch(e){
+    console.error('血圧OCRエラー:',e);
 
-    status.textContent =
-      '読み取りに失敗しました。通信環境を確認してください。';
+    status.textContent=
+      '読み取りエラー：'+(e.message||String(e));
 
-  } finally {
-    if (worker) {
-      await worker.terminate();
+    debug.textContent=
+      'エラー詳細\n'+
+      (e.stack||e.message||String(e));
+
+  }finally{
+    if(worker){
+      try{
+        await worker.terminate();
+      }catch(e){
+        console.error('OCR終了エラー:',e);
+      }
     }
 
-    if (imageUrl) {
+    if(imageUrl){
       URL.revokeObjectURL(imageUrl);
     }
 
-    button.disabled = false;
+    button.disabled=false;
   }
 }
 
@@ -499,22 +538,29 @@ const sys=Number(document.getElementById('sys').value);
 const dia=Number(document.getElementById('dia').value);
 const pulse=Number(document.getElementById('pulse').value);
 const date=document.getElementById('measuredAt').value;
+
 if(!date||!sys||!dia||!pulse){
 alert('測定日時・最高血圧・最低血圧・脈拍を入力してください。');
 return;
 }
+
 if(sys<50||sys>260||dia<30||dia>200||pulse<30||pulse>200||sys<=dia){
 alert('数値を確認してください。');
 return;
 }
+
 bloodRecords.push({id:Date.now(),date,sys,dia,pulse});
 localStorage.setItem('myBloodRecords',JSON.stringify(bloodRecords));
+
 document.getElementById('saveStatus').textContent='保存しました！';
 document.getElementById('sys').value='';
 document.getElementById('dia').value='';
 document.getElementById('pulse').value='';
 document.getElementById('photoInput').value='';
 document.getElementById('preview').classList.add('hidden');
+document.getElementById('ocrStatus').textContent='';
+document.getElementById('ocrDebug').textContent='まだ読み取りを行っていません。';
+
 selectedPhoto=null;
 setCurrentDate();
 renderBlood();
@@ -530,25 +576,33 @@ renderBlood();
 function renderBlood(){
 const list=document.getElementById('records');
 list.innerHTML='';
+
 const sorted=[...bloodRecords].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
 if(!sorted.length)list.textContent='まだ測定記録はありません。';
+
 sorted.forEach(r=>{
 const div=document.createElement('div');
 div.className='record';
+
 const top=document.createElement('div');
 top.className='record-top';
+
 const date=document.createElement('strong');
 date.textContent=new Date(r.date).toLocaleString('ja-JP');
+
 const del=document.createElement('button');
 del.className='delete';
 del.textContent='削除';
 del.onclick=()=>deleteBlood(r.id);
+
 top.append(date,del);
+
 const values=document.createElement('div');
 values.className='values';
-const parts=[
-['最高',r.sys],['最低',r.dia],['脈拍',r.pulse]
-];
+
+const parts=[['最高',r.sys],['最低',r.dia],['脈拍',r.pulse]];
+
 parts.forEach(([name,value])=>{
 const span=document.createElement('span');
 span.textContent=name+' ';
@@ -557,9 +611,11 @@ strong.textContent=value;
 span.appendChild(strong);
 values.appendChild(span);
 });
+
 div.append(top,values);
 list.appendChild(div);
 });
+
 drawChart();
 }
 
@@ -568,43 +624,57 @@ const canvas=document.getElementById('chart');
 const width=Math.max(280,canvas.getBoundingClientRect().width);
 const height=230;
 const ratio=window.devicePixelRatio||1;
+
 canvas.width=width*ratio;
 canvas.height=height*ratio;
+
 const ctx=canvas.getContext('2d');
 ctx.scale(ratio,ratio);
 ctx.clearRect(0,0,width,height);
-const data=[...bloodRecords].sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(-30);
+
+const data=[...bloodRecords]
+.sort((a,b)=>new Date(a.date)-new Date(b.date))
+.slice(-30);
+
 if(!data.length){
 ctx.fillStyle='#888';
 ctx.font='14px sans-serif';
 ctx.fillText('記録するとグラフが表示されます',15,110);
 return;
 }
+
 const left=38,right=12,top=15,bottom=35;
 const min=40,max=200;
 const plotH=height-top-bottom;
 const plotW=width-left-right;
+
 function y(v){return top+(max-v)/(max-min)*plotH;}
+
 [50,100,150,200].forEach(v=>{
 ctx.strokeStyle='#e5e9ef';
 ctx.beginPath();
 ctx.moveTo(left,y(v));
 ctx.lineTo(width-right,y(v));
 ctx.stroke();
+
 ctx.fillStyle='#777';
 ctx.font='11px sans-serif';
 ctx.fillText(v,left-29,y(v)+4);
 });
+
 function line(key,color){
 ctx.strokeStyle=color;
 ctx.lineWidth=2;
 ctx.beginPath();
+
 data.forEach((r,i)=>{
 const x=left+(data.length===1?plotW/2:i/(data.length-1)*plotW);
 if(i===0)ctx.moveTo(x,y(r[key]));
 else ctx.lineTo(x,y(r[key]));
 });
+
 ctx.stroke();
+
 data.forEach((r,i)=>{
 const x=left+(data.length===1?plotW/2:i/(data.length-1)*plotW);
 ctx.fillStyle=color;
@@ -613,13 +683,16 @@ ctx.arc(x,y(r[key]),3,0,Math.PI*2);
 ctx.fill();
 });
 }
+
 line('sys','#e07865');
 line('dia','#3989c9');
+
 ctx.fillStyle='#777';
 ctx.font='10px sans-serif';
 ctx.fillText('古い',left,height-10);
 ctx.fillText('新しい',width-right-35,height-10);
 }
+
 window.addEventListener('resize',()=>{
 if(!document.getElementById('blood').classList.contains('hidden'))drawChart();
 });
@@ -652,6 +725,7 @@ const get=key=>{
 try{return JSON.parse(localStorage.getItem(key)||"{}");}
 catch(e){return {};}
 };
+
 const save=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 
 let stock=get("sleepStock");
@@ -660,6 +734,7 @@ let plan=get("sleepPlan");
 ingredients.forEach(i=>{
 if(stock[i]===undefined)stock[i]=0;
 });
+
 recipes.forEach(r=>{
 if(plan[r.name]===undefined)plan[r.name]=0;
 });
@@ -668,28 +743,36 @@ function renderRecipes(){
 const category=document.getElementById("sleepCategory").value;
 const list=document.getElementById("sleepRecipes");
 list.innerHTML="";
+
 recipes.filter(r=>category==="all"||r.category===category).forEach(r=>{
 const div=document.createElement("div");
 div.className="sleep-row";
+
 const name=document.createElement("strong");
 name.textContent=r.name;
+
 const row=document.createElement("div");
 row.className="sleep-input-row";
+
 const label=document.createElement("span");
 label.textContent="週間回数";
+
 const input=document.createElement("input");
 input.type="number";
 input.min="0";
 input.max="21";
 input.value=plan[r.name];
+
 input.addEventListener("change",()=>{
 plan[r.name]=Math.min(21,Math.max(0,Number(input.value)||0));
 input.value=plan[r.name];
 save("sleepPlan",plan);
 renderTotals();
 });
+
 const unit=document.createElement("span");
 unit.textContent="回";
+
 row.append(label,input,unit);
 div.append(name,row);
 list.appendChild(div);
@@ -699,168 +782,170 @@ list.appendChild(div);
 function calculate(){
 const totals={};
 ingredients.forEach(i=>totals[i]=0);
+
 recipes.forEach(r=>{
 const count=Number(plan[r.name]||0);
 Object.entries(r.items).forEach(([name,num])=>{
 totals[name]+=num*count;
 });
 });
+
 return totals;
 }
 
 function renderTotals(){
-  const totals=calculate();
-  const box=document.getElementById("sleepTotals");
-  box.innerHTML="";
+const totals=calculate();
+const box=document.getElementById("sleepTotals");
+box.innerHTML="";
 
-  const totalNeeded=ingredients.reduce((sum,i)=>sum+totals[i],0);
-  const totalStock=ingredients.reduce((sum,i)=>sum+stock[i],0);
+const totalNeeded=ingredients.reduce((sum,i)=>sum+totals[i],0);
+const totalStock=ingredients.reduce((sum,i)=>sum+stock[i],0);
 
-  const totalUsable=ingredients.reduce(
-    (sum,i)=>sum+Math.max(0,stock[i]-totals[i]),0
-  );
+const totalUsable=ingredients.reduce(
+(sum,i)=>sum+Math.max(0,stock[i]-totals[i]),0
+);
 
-  const totalShortage=ingredients.reduce(
-    (sum,i)=>sum+Math.max(0,totals[i]-stock[i]),0
-  );
+const totalShortage=ingredients.reduce(
+(sum,i)=>sum+Math.max(0,totals[i]-stock[i]),0
+);
 
-  // 合計表示
-  const summary=document.createElement("div");
-  summary.style.display="grid";
-  summary.style.gridTemplateColumns="1fr 1fr";
-  summary.style.gap="8px";
-  summary.style.marginBottom="14px";
+const summary=document.createElement("div");
+summary.style.display="grid";
+summary.style.gridTemplateColumns="1fr 1fr";
+summary.style.gap="8px";
+summary.style.marginBottom="14px";
 
-  const summaryItems=[
-    ["週間必要数",totalNeeded,"#26364d"],
-    ["現在の所持数",totalStock,"#26364d"],
-    ["今使ってOK",totalUsable,"#287b42"],
-    ["来週の不足数",totalShortage,"#c44b43"]
-  ];
+const summaryItems=[
+["週間必要数",totalNeeded,"#26364d"],
+["現在の所持数",totalStock,"#26364d"],
+["今使ってOK",totalUsable,"#287b42"],
+["来週の不足数",totalShortage,"#c44b43"]
+];
 
-  summaryItems.forEach(([label,value,color])=>{
-    const div=document.createElement("div");
-    div.style.background="white";
-    div.style.padding="12px";
-    div.style.borderRadius="10px";
+summaryItems.forEach(([label,value,color])=>{
+const div=document.createElement("div");
+div.style.background="white";
+div.style.padding="12px";
+div.style.borderRadius="10px";
 
-    const title=document.createElement("div");
-    title.style.fontSize="12px";
-    title.style.color="#777";
-    title.textContent=label;
+const title=document.createElement("div");
+title.style.fontSize="12px";
+title.style.color="#777";
+title.textContent=label;
 
-    const number=document.createElement("strong");
-    number.style.fontSize="23px";
-    number.style.color=color;
-    number.textContent=value+"個";
+const number=document.createElement("strong");
+number.style.fontSize="23px";
+number.style.color=color;
+number.textContent=value+"個";
 
-    div.append(title,number);
-    summary.appendChild(div);
-  });
+div.append(title,number);
+summary.appendChild(div);
+});
 
-  box.appendChild(summary);
+box.appendChild(summary);
 
-  // 今使ってOK
-  const usableHeading=document.createElement("strong");
-  usableHeading.textContent="🟢 今使ってOKの食材";
-  box.appendChild(usableHeading);
+const usableHeading=document.createElement("strong");
+usableHeading.textContent="🟢 今使ってOKの食材";
+box.appendChild(usableHeading);
 
-  let usableCount=0;
+let usableCount=0;
 
-  ingredients.forEach(i=>{
-    const usable=Math.max(0,stock[i]-totals[i]);
-    if(usable<=0)return;
+ingredients.forEach(i=>{
+const usable=Math.max(0,stock[i]-totals[i]);
+if(usable<=0)return;
 
-    usableCount++;
+usableCount++;
 
-    const div=document.createElement("div");
-    div.className="sleep-result";
+const div=document.createElement("div");
+div.className="sleep-result";
 
-    const title=document.createElement("strong");
-    title.textContent=i;
+const title=document.createElement("strong");
+title.textContent=i;
 
-    const detail=document.createElement("div");
-    detail.textContent=
-      "必要 "+totals[i]+"個 ／ 所持 "+stock[i]+"個";
+const detail=document.createElement("div");
+detail.textContent="必要 "+totals[i]+"個 ／ 所持 "+stock[i]+"個";
 
-    const result=document.createElement("div");
-    result.style.color="#287b42";
-    result.textContent="今使ってOK "+usable+"個";
+const result=document.createElement("div");
+result.style.color="#287b42";
+result.textContent="今使ってOK "+usable+"個";
 
-    div.append(title,detail,result);
-    box.appendChild(div);
-  });
+div.append(title,detail,result);
+box.appendChild(div);
+});
 
-  if(usableCount===0){
-    const empty=document.createElement("p");
-    empty.textContent="今使ってOKの食材はありません。";
-    box.appendChild(empty);
-  }
+if(usableCount===0){
+const empty=document.createElement("p");
+empty.textContent="今使ってOKの食材はありません。";
+box.appendChild(empty);
+}
 
-  // 来週不足
-  const shortageHeading=document.createElement("strong");
-  shortageHeading.textContent="🔴 来週不足する食材";
-  shortageHeading.style.display="block";
-  shortageHeading.style.marginTop="18px";
-  box.appendChild(shortageHeading);
+const shortageHeading=document.createElement("strong");
+shortageHeading.textContent="🔴 来週不足する食材";
+shortageHeading.style.display="block";
+shortageHeading.style.marginTop="18px";
+box.appendChild(shortageHeading);
 
-  let shortageCount=0;
+let shortageCount=0;
 
-  ingredients.forEach(i=>{
-    const shortage=Math.max(0,totals[i]-stock[i]);
-    if(shortage<=0)return;
+ingredients.forEach(i=>{
+const shortage=Math.max(0,totals[i]-stock[i]);
+if(shortage<=0)return;
 
-    shortageCount++;
+shortageCount++;
 
-    const div=document.createElement("div");
-    div.className="sleep-result";
+const div=document.createElement("div");
+div.className="sleep-result";
 
-    const title=document.createElement("strong");
-    title.textContent=i;
+const title=document.createElement("strong");
+title.textContent=i;
 
-    const detail=document.createElement("div");
-    detail.textContent=
-      "必要 "+totals[i]+"個 ／ 所持 "+stock[i]+"個";
+const detail=document.createElement("div");
+detail.textContent="必要 "+totals[i]+"個 ／ 所持 "+stock[i]+"個";
 
-    const result=document.createElement("div");
-    result.style.color="#c44b43";
-    result.textContent="不足 "+shortage+"個";
+const result=document.createElement("div");
+result.style.color="#c44b43";
+result.textContent="不足 "+shortage+"個";
 
-    div.append(title,detail,result);
-    box.appendChild(div);
-  });
+div.append(title,detail,result);
+box.appendChild(div);
+});
 
-  if(shortageCount===0){
-    const empty=document.createElement("p");
-    empty.textContent="来週不足する食材はありません！";
-    box.appendChild(empty);
-  }
+if(shortageCount===0){
+const empty=document.createElement("p");
+empty.textContent="来週不足する食材はありません！";
+box.appendChild(empty);
+}
 
-  if(totalNeeded===0){
-    const empty=document.createElement("p");
-    empty.textContent="料理回数を入力すると必要食材を計算します。";
-    box.appendChild(empty);
-  }
+if(totalNeeded===0){
+const empty=document.createElement("p");
+empty.textContent="料理回数を入力すると必要食材を計算します。";
+box.appendChild(empty);
+}
 }
 
 function renderStock(){
 const box=document.getElementById("sleepStock");
 box.innerHTML="";
+
 ingredients.forEach(i=>{
 const row=document.createElement("div");
 row.className="sleep-stock-row";
+
 const label=document.createElement("label");
 label.textContent=i;
+
 const input=document.createElement("input");
 input.type="number";
 input.min="0";
 input.value=stock[i];
+
 input.addEventListener("change",()=>{
 stock[i]=Math.max(0,Number(input.value)||0);
 input.value=stock[i];
 save("sleepStock",stock);
 renderTotals();
 });
+
 row.append(label,input);
 box.appendChild(row);
 });
@@ -869,6 +954,7 @@ box.appendChild(row);
 function renderCookSelect(){
 const select=document.getElementById("sleepCookRecipe");
 select.innerHTML="";
+
 recipes.forEach(r=>{
 const option=document.createElement("option");
 option.value=r.name;
@@ -881,12 +967,15 @@ document.getElementById("sleepCook").addEventListener("click",()=>{
 const name=document.getElementById("sleepCookRecipe").value;
 const recipe=recipes.find(r=>r.name===name);
 if(!recipe)return;
+
 const missing=Object.entries(recipe.items).filter(([i,n])=>stock[i]<n);
 const message=document.getElementById("sleepMessage");
+
 if(missing.length){
 message.textContent="食材が足りません："+missing.map(([i,n])=>i+" あと"+(n-stock[i])+"個").join("、");
 return;
 }
+
 Object.entries(recipe.items).forEach(([i,n])=>stock[i]-=n);
 save("sleepStock",stock);
 renderStock();
@@ -902,6 +991,7 @@ renderTotals();
 renderStock();
 renderCookSelect();
 }
+
 window.renderSleep=renderSleep;
 
 save("sleepStock",stock);
@@ -911,143 +1001,132 @@ renderSleep();
 
 // バックアップ保存
 function exportBackup(){
-  const data={
-    app:"MY TOOLBOX",
-    version:1,
-    createdAt:new Date().toISOString(),
-    myMemo:localStorage.getItem("myMemo")||"",
-    myBloodRecords:JSON.parse(localStorage.getItem("myBloodRecords")||"[]"),
-    sleepStock:JSON.parse(localStorage.getItem("sleepStock")||"{}"),
-    sleepPlan:JSON.parse(localStorage.getItem("sleepPlan")||"{}")
-  };
+const data={
+app:"MY TOOLBOX",
+version:1,
+createdAt:new Date().toISOString(),
+myMemo:localStorage.getItem("myMemo")||"",
+myBloodRecords:JSON.parse(localStorage.getItem("myBloodRecords")||"[]"),
+sleepStock:JSON.parse(localStorage.getItem("sleepStock")||"{}"),
+sleepPlan:JSON.parse(localStorage.getItem("sleepPlan")||"{}")
+};
 
-  const blob=new Blob(
-    [JSON.stringify(data,null,2)],
-    {type:"application/json"}
-  );
+const blob=new Blob(
+[JSON.stringify(data,null,2)],
+{type:"application/json"}
+);
 
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  const date=new Date().toISOString().slice(0,10);
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+const date=new Date().toISOString().slice(0,10);
 
-  a.href=url;
-  a.download="MY_TOOLBOX_backup_"+date+".json";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+a.href=url;
+a.download="MY_TOOLBOX_backup_"+date+".json";
+document.body.appendChild(a);
+a.click();
+a.remove();
 
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+setTimeout(()=>URL.revokeObjectURL(url),1000);
 
-  document.getElementById("backupStatus").textContent=
-    "バックアップファイルを作成しました！";
+document.getElementById("backupStatus").textContent="バックアップファイルを作成しました！";
 }
 
 // バックアップ読み込み
 function importBackup(event){
-  const file=event.target.files[0];
-  if(!file)return;
+const file=event.target.files[0];
+if(!file)return;
 
-  const status=document.getElementById("backupStatus");
-  const reader=new FileReader();
+const status=document.getElementById("backupStatus");
+const reader=new FileReader();
 
-  reader.onload=function(){
-    try{
-      const data=JSON.parse(reader.result);
+reader.onload=function(){
+try{
+const data=JSON.parse(reader.result);
 
-      const isObject=v=>
-        v!==null && typeof v==="object" && !Array.isArray(v);
+const isObject=v=>
+v!==null&&typeof v==="object"&&!Array.isArray(v);
 
-      if(
-        data.app!=="MY TOOLBOX" ||
-        data.version!==1 ||
-        typeof data.myMemo!=="string" ||
-        !Array.isArray(data.myBloodRecords) ||
-        !isObject(data.sleepStock) ||
-        !isObject(data.sleepPlan)
-      ){
-        throw new Error("形式が違います");
-      }
+if(
+data.app!=="MY TOOLBOX"||
+data.version!==1||
+typeof data.myMemo!=="string"||
+!Array.isArray(data.myBloodRecords)||
+!isObject(data.sleepStock)||
+!isObject(data.sleepPlan)
+){
+throw new Error("形式が違います");
+}
 
-      const validRecords=data.myBloodRecords.every(r=>
-        isObject(r) &&
-        typeof r.date==="string" &&
-        Number.isFinite(Number(r.sys)) &&
-        Number.isFinite(Number(r.dia)) &&
-        Number.isFinite(Number(r.pulse))
-      );
+const validRecords=data.myBloodRecords.every(r=>
+isObject(r)&&
+typeof r.date==="string"&&
+Number.isFinite(Number(r.sys))&&
+Number.isFinite(Number(r.dia))&&
+Number.isFinite(Number(r.pulse))
+);
 
-      const validStock=Object.values(data.sleepStock).every(v=>
-        Number.isFinite(Number(v)) && Number(v)>=0
-      );
+const validStock=Object.values(data.sleepStock).every(v=>
+Number.isFinite(Number(v))&&Number(v)>=0
+);
 
-      const validPlan=Object.values(data.sleepPlan).every(v=>
-        Number.isFinite(Number(v)) && Number(v)>=0
-      );
+const validPlan=Object.values(data.sleepPlan).every(v=>
+Number.isFinite(Number(v))&&Number(v)>=0
+);
 
-      if(!validRecords || !validStock || !validPlan){
-        throw new Error("データに不正な値があります");
-      }
+if(!validRecords||!validStock||!validPlan){
+throw new Error("データに不正な値があります");
+}
 
-      if(!confirm(
-        "現在のメモ・血圧記録・ポケスリ在庫・料理計画を、バックアップの内容で上書きします。\nよろしいですか？"
-      )){
-        event.target.value="";
-        return;
-      }
+if(!confirm("現在のメモ・血圧記録・ポケスリ在庫・料理計画を、バックアップの内容で上書きします。\nよろしいですか？")){
+event.target.value="";
+return;
+}
 
-      // 復元前のデータを一時退避
-      const keys=[
-        "myMemo",
-        "myBloodRecords",
-        "sleepStock",
-        "sleepPlan"
-      ];
-      const oldData={};
+const keys=["myMemo","myBloodRecords","sleepStock","sleepPlan"];
+const oldData={};
 
-      keys.forEach(k=>{
-        oldData[k]=localStorage.getItem(k);
-      });
+keys.forEach(k=>{
+oldData[k]=localStorage.getItem(k);
+});
 
-      try{
-        localStorage.setItem("myMemo",data.myMemo);
-        localStorage.setItem("myBloodRecords",JSON.stringify(data.myBloodRecords));
-        localStorage.setItem("sleepStock",JSON.stringify(data.sleepStock));
-        localStorage.setItem("sleepPlan",JSON.stringify(data.sleepPlan));
-      }catch(e){
-        keys.forEach(k=>{
-          if(oldData[k]===null)localStorage.removeItem(k);
-          else localStorage.setItem(k,oldData[k]);
-        });
-        throw e;
-      }
+try{
+localStorage.setItem("myMemo",data.myMemo);
+localStorage.setItem("myBloodRecords",JSON.stringify(data.myBloodRecords));
+localStorage.setItem("sleepStock",JSON.stringify(data.sleepStock));
+localStorage.setItem("sleepPlan",JSON.stringify(data.sleepPlan));
+}catch(e){
+keys.forEach(k=>{
+if(oldData[k]===null)localStorage.removeItem(k);
+else localStorage.setItem(k,oldData[k]);
+});
+throw e;
+}
 
-      // 画面にも反映
-      memoText.value=data.myMemo;
-      bloodRecords=data.myBloodRecords;
-      renderBlood();
-      renderSleep();
+memoText.value=data.myMemo;
+bloodRecords=data.myBloodRecords;
+renderBlood();
+renderSleep();
 
-      status.textContent="バックアップを復元しました！";
-      alert("復元が完了しました！");
-    }catch(e){
-      status.textContent="読み込みに失敗しました。バックアップファイルを確認してください。";
-      alert("このファイルは読み込めませんでした。");
-    }
+status.textContent="バックアップを復元しました！";
+alert("復元が完了しました！");
+}catch(e){
+status.textContent="読み込みに失敗しました。バックアップファイルを確認してください。";
+alert("このファイルは読み込めませんでした。");
+}
 
-    event.target.value="";
-  };
+event.target.value="";
+};
 
-  reader.onerror=function(){
-    status.textContent="ファイルを読み込めませんでした。";
-    event.target.value="";
-  };
+reader.onerror=function(){
+status.textContent="ファイルを読み込めませんでした。";
+event.target.value="";
+};
 
-  reader.readAsText(file);
+reader.readAsText(file);
 }
 
 // 初期表示
 renderBlood();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </body>
 </html>
