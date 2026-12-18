@@ -52,6 +52,33 @@ canvas{width:100%;height:230px;display:block}
 .sleep-stock-row input{width:85px;margin:0;padding:7px}
 .sleep-result{padding:8px 0;border-bottom:1px solid #eee;font-size:13px}
 .ocr-debug{background:#f3f5f8;border-radius:9px;padding:10px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-height:250px;overflow:auto}
+
+/* OCR切り出し画像の診断表示 */
+.ocr-crops{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:12px;
+  margin-top:12px;
+}
+.ocr-crop-item{
+  background:#f3f5f8;
+  padding:10px;
+  border-radius:10px;
+}
+.ocr-crop-item strong{
+  display:block;
+  margin-bottom:7px;
+  font-size:13px;
+}
+.ocr-crop-item canvas{
+  width:100%;
+  height:auto;
+  max-height:180px;
+  object-fit:contain;
+  background:white;
+  border:1px solid #ddd;
+  border-radius:6px;
+}
 </style>
 </head>
 <body>
@@ -113,6 +140,7 @@ canvas{width:100%;height:230px;display:block}
 <details>
 <summary class="small">OCR診断情報</summary>
 <pre id="ocrDebug" class="ocr-debug">まだ読み取りを行っていません。</pre>
+<div id="ocrCrops" class="ocr-crops"></div>
 </details>
 <div class="notice">
 写真の数字をOCRで認識します。認識結果は候補です。必ず血圧計の表示と照らし合わせてから保存してください。
@@ -244,6 +272,7 @@ preview.classList.remove('hidden');
 document.getElementById('readButton').disabled=false;
 document.getElementById('ocrStatus').textContent='写真を選択しました。読み取りボタンを押してください。';
 document.getElementById('ocrDebug').textContent='読み取り待ちです。';
+document.getElementById('ocrCrops').innerHTML='';
 });
 
 // 写真を読み込み
@@ -259,7 +288,6 @@ img.src=url;
 
 // 画像の切り抜きと濃度調整
 function makeBloodCrop(img,region,threshold){
-  // CHUN2701の液晶部分。写真全体に対する割合
   const lcd={
     x:0.25,
     y:0.16,
@@ -295,7 +323,6 @@ function makeBloodCrop(img,region,threshold){
       pixels[i+1]*0.587+
       pixels[i+2]*0.114;
 
-    // 少しコントラストを強めてから二値化
     const adjusted=Math.max(0,Math.min(255,(gray-90)*1.45+90));
     const value=adjusted<threshold?0:255;
 
@@ -323,8 +350,6 @@ function extractBloodNumber(text,min,max){
     .filter(v=>v>=min&&v<=max);
 
   if(!values.length)return null;
-
-  // 画面の一領域から複数候補が出た場合は最初の候補を使う
   return values[0];
 }
 
@@ -348,21 +373,17 @@ function getBloodConsensus(results){
   const best=Number(sorted[0][0]);
   const count=Number(sorted[0][1]);
 
-  // 2回以上一致すれば採用
   if(count>=2)return best;
 
-  // 一致しない場合も、認識候補が1つだけなら採用
   const unique=[...new Set(valid.map(r=>r.value))];
   if(unique.length===1)return unique[0];
 
-  // 1回ずつ異なる場合は誤認識の可能性があるため未確定
   return null;
 }
 
 // Tesseractが利用できるか確認
 async function ensureTesseract(){
   if(window.Tesseract)return window.Tesseract;
-
   throw new Error('OCRライブラリを読み込めません。ページを再読み込みしてください。');
 }
 
@@ -373,10 +394,12 @@ async function readPhoto(){
   const button=document.getElementById('readButton');
   const status=document.getElementById('ocrStatus');
   const debug=document.getElementById('ocrDebug');
+  const cropBox=document.getElementById('ocrCrops');
 
   button.disabled=true;
   status.textContent='写真を準備しています…';
   debug.textContent='OCR処理を開始します。';
+  cropBox.innerHTML='';
 
   let worker=null;
   let imageUrl=null;
@@ -443,6 +466,24 @@ async function readPhoto(){
 
       for(const threshold of [125,155,185]){
         const crop=makeBloodCrop(img,region,threshold);
+
+        // 濃度155の画像を診断用に表示
+        if(threshold===155){
+          const item=document.createElement('div');
+          item.className='ocr-crop-item';
+
+          const title=document.createElement('strong');
+          title.textContent=region.name+'（OCR入力画像・濃度155）';
+
+          const previewCanvas=document.createElement('canvas');
+          previewCanvas.width=crop.width;
+          previewCanvas.height=crop.height;
+
+          previewCanvas.getContext('2d').drawImage(crop,0,0);
+
+          item.append(title,previewCanvas);
+          cropBox.appendChild(item);
+        }
 
         const result=await worker.recognize(crop);
         const raw=result.data.text||'';
@@ -560,6 +601,7 @@ document.getElementById('photoInput').value='';
 document.getElementById('preview').classList.add('hidden');
 document.getElementById('ocrStatus').textContent='';
 document.getElementById('ocrDebug').textContent='まだ読み取りを行っていません。';
+document.getElementById('ocrCrops').innerHTML='';
 
 selectedPhoto=null;
 setCurrentDate();
