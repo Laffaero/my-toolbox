@@ -52,6 +52,13 @@ footer{text-align:center;color:#999;padding:20px;font-size:12px}
 .ocr-crop-item{background:#f3f5f8;padding:10px;border-radius:10px}
 .ocr-crop-item strong{display:block;margin-bottom:7px;font-size:13px}
 .ocr-crop-item canvas{width:100%;height:auto;max-height:220px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:6px}
+
+/* 今日の活動記録 */
+.activity-values{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.activity-item{background:#f3f5f8;padding:15px 10px;border-radius:12px;text-align:center}
+.activity-item .activity-label{font-size:13px;color:#65758a}
+.activity-item strong{display:block;font-size:25px;margin-top:7px;color:#26364d}
+.activity-date{font-size:12px;color:#888}
 </style>
 </head>
 <body>
@@ -68,18 +75,37 @@ footer{text-align:center;color:#999;padding:20px;font-size:12px}
 <h2>🏠 マイホーム</h2>
 <p>自分だけの便利な道具箱へようこそ！</p>
 </div>
+
 <div class="grid">
 <button class="menu" onclick="show('memo')"><span>📝</span>メモ帳</button>
 <button class="menu" onclick="show('blood')"><span>🩺</span>血圧管理</button>
 <button class="menu" onclick="show('sleepCalc')"><span>🌙</span>ポケスリ食料備蓄</button>
 </div>
+
 <div class="card" style="margin-top:14px">
-<h2>📌 お知らせ</h2>
-<p>メモ・血圧・食材在庫はこのブラウザに保存されます。</p>
+<h2>🚶 今日の活動記録</h2>
+<p class="activity-date" id="activityDate">今日の記録</p>
+<div class="activity-values">
+<div class="activity-item">
+<div class="activity-label">👣 歩数</div>
+<strong id="activitySteps">---</strong>
 </div>
+<div class="activity-item">
+<div class="activity-label">🔥 消費カロリー</div>
+<strong id="activityCalories">---</strong>
+</div>
+</div>
+<p id="activityStatus" class="status">ショートカットからデータを取得できます。</p>
+</div>
+
+<div class="card">
+<h2>📌 お知らせ</h2>
+<p>メモ・血圧・食材在庫・活動記録はこのブラウザに保存されます。</p>
+</div>
+
 <div class="card">
 <h2>💾 データ管理</h2>
-<p class="small">メモ・血圧・ポケスリのデータを保存、復元できます。</p>
+<p class="small">メモ・血圧・ポケスリ・活動記録のデータを保存、復元できます。</p>
 <button class="primary" style="width:100%;margin-bottom:10px" onclick="exportBackup()">📥 バックアップを保存</button>
 <button style="width:100%" onclick="document.getElementById('backupFile').click()">📂 バックアップを読み込む</button>
 <input id="backupFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
@@ -214,6 +240,70 @@ localStorage.setItem('myMemo',memoText.value);
 document.getElementById('memoStatus').textContent='保存しました！';
 }
 
+// 今日の日付を取得（ローカル時間）
+function getLocalDateString(){
+const d=new Date();
+const y=d.getFullYear();
+const m=String(d.getMonth()+1).padStart(2,'0');
+const day=String(d.getDate()).padStart(2,'0');
+return y+'-'+m+'-'+day;
+}
+
+// 今日の活動記録
+function renderActivity(){
+const today=getLocalDateString();
+document.getElementById('activityDate').textContent=today+' の記録';
+
+let data=null;
+try{
+data=JSON.parse(localStorage.getItem('myActivityData')||'null');
+}catch(e){data=null;}
+
+if(data&&data.date===today){
+document.getElementById('activitySteps').textContent=Number(data.steps).toLocaleString('ja-JP')+' 歩';
+document.getElementById('activityCalories').textContent=Number(data.calories).toLocaleString('ja-JP')+' kcal';
+document.getElementById('activityStatus').textContent='最終取得：'+(data.updatedAt?new Date(data.updatedAt).toLocaleTimeString('ja-JP'):'保存済み');
+}else{
+document.getElementById('activitySteps').textContent='---';
+document.getElementById('activityCalories').textContent='---';
+document.getElementById('activityStatus').textContent='ショートカットから今日のデータを取得してください。';
+}
+}
+
+// URLから歩数・カロリーを受け取る
+function receiveActivityFromURL(){
+const params=new URLSearchParams(window.location.search);
+const steps=params.get('steps');
+const calories=params.get('calories');
+
+if(steps===null&&calories===null){
+renderActivity();
+return;
+}
+
+const stepsNumber=Number(steps);
+const caloriesNumber=Number(calories);
+
+if(
+steps!==null&&calories!==null&&
+Number.isFinite(stepsNumber)&&stepsNumber>=0&&
+Number.isFinite(caloriesNumber)&&caloriesNumber>=0
+){
+const data={
+date:getLocalDateString(),
+steps:Math.round(stepsNumber),
+calories:Math.round(caloriesNumber),
+updatedAt:new Date().toISOString()
+};
+localStorage.setItem('myActivityData',JSON.stringify(data));
+document.getElementById('activityStatus').textContent='ショートカットからデータを受け取りました！';
+}else{
+document.getElementById('activityStatus').textContent='データを受け取れませんでした。URLの内容を確認してください。';
+}
+history.replaceState(null,'',window.location.pathname);
+renderActivity();
+}
+
 // 血圧管理
 let bloodRecords=[];
 try{
@@ -294,7 +384,6 @@ ctx.drawImage(img,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
 const imageData=ctx.getImageData(0,0,canvas.width,canvas.height);
 const pixels=imageData.data;
 
-// 元画像の色を残しつつ、明るさとコントラストを調整
 for(let i=0;i<pixels.length;i+=4){
   for(let c=0;c<3;c++){
     pixels[i+c]=Math.max(0,Math.min(255,
@@ -367,17 +456,11 @@ debug.textContent=
 '画像処理：二値化なし・グレースケール\n';
 
 const regions=[
-  // 最高血圧
   {name:'最高血圧',x:0.25,y:0.13,w:0.48,h:0.24,min:50,max:260},
-
-  // 最低血圧
   {name:'最低血圧',x:0.25,y:0.36,w:0.48,h:0.25,min:30,max:200},
-
-  // 脈拍
   {name:'脈拍',x:0.25,y:0.60,w:0.48,h:0.25,min:30,max:200}
 ];
 
-// 液晶全体の元画像を表示
 const lcdOriginal=makeLcdOriginal(img);
 addCropPreview(cropBox,'① 液晶全体（元画像・未加工）',lcdOriginal);
 
@@ -407,7 +490,6 @@ status.textContent=region.name+'を解析中… ('+(i+1)+'/3)';
 
 const crop=makeBloodCrop(img,region);
 
-// OCRに渡す画像と同じ画像を表示
 addCropPreview(
 cropBox,
 (i+2)+' '+region.name+'（OCR入力画像・グレースケール）',
@@ -855,12 +937,13 @@ createdAt:new Date().toISOString(),
 myMemo:localStorage.getItem("myMemo")||"",
 myBloodRecords:JSON.parse(localStorage.getItem("myBloodRecords")||"[]"),
 sleepStock:JSON.parse(localStorage.getItem("sleepStock")||"{}"),
-sleepPlan:JSON.parse(localStorage.getItem("sleepPlan")||"{}")
+sleepPlan:JSON.parse(localStorage.getItem("sleepPlan")||"{}"),
+myActivityData:JSON.parse(localStorage.getItem("myActivityData")||"null")
 };
 const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
 const url=URL.createObjectURL(blob);
 const a=document.createElement("a");
-const date=new Date().toISOString().slice(0,10);
+const date=getLocalDateString();
 a.href=url;
 a.download="MY_TOOLBOX_backup_"+date+".json";
 document.body.appendChild(a);
@@ -889,15 +972,17 @@ throw new Error("形式が違います");
 const validRecords=data.myBloodRecords.every(r=>isObject(r)&&typeof r.date==="string"&&Number.isFinite(Number(r.sys))&&Number.isFinite(Number(r.dia))&&Number.isFinite(Number(r.pulse)));
 const validStock=Object.values(data.sleepStock).every(v=>Number.isFinite(Number(v))&&Number(v)>=0);
 const validPlan=Object.values(data.sleepPlan).every(v=>Number.isFinite(Number(v))&&Number(v)>=0);
+const activity=data.myActivityData??null;
+const validActivity=activity===null||(isObject(activity)&&typeof activity.date==="string"&&Number.isFinite(Number(activity.steps))&&Number(activity.steps)>=0&&Number.isFinite(Number(activity.calories))&&Number(activity.calories)>=0);
 
-if(!validRecords||!validStock||!validPlan)throw new Error("データに不正な値があります");
+if(!validRecords||!validStock||!validPlan||!validActivity)throw new Error("データに不正な値があります");
 
-if(!confirm("現在のメモ・血圧記録・ポケスリ在庫・料理計画を、バックアップの内容で上書きします。\nよろしいですか？")){
+if(!confirm("現在のメモ・血圧記録・ポケスリ在庫・料理計画・活動記録を、バックアップの内容で上書きします。\nよろしいですか？")){
 event.target.value="";
 return;
 }
 
-const keys=["myMemo","myBloodRecords","sleepStock","sleepPlan"];
+const keys=["myMemo","myBloodRecords","sleepStock","sleepPlan","myActivityData"];
 const oldData={};
 keys.forEach(k=>{oldData[k]=localStorage.getItem(k);});
 
@@ -906,6 +991,8 @@ localStorage.setItem("myMemo",data.myMemo);
 localStorage.setItem("myBloodRecords",JSON.stringify(data.myBloodRecords));
 localStorage.setItem("sleepStock",JSON.stringify(data.sleepStock));
 localStorage.setItem("sleepPlan",JSON.stringify(data.sleepPlan));
+if(activity===null)localStorage.removeItem("myActivityData");
+else localStorage.setItem("myActivityData",JSON.stringify(activity));
 }catch(e){
 keys.forEach(k=>{
 if(oldData[k]===null)localStorage.removeItem(k);
@@ -918,6 +1005,7 @@ memoText.value=data.myMemo;
 bloodRecords=data.myBloodRecords;
 renderBlood();
 renderSleep();
+renderActivity();
 status.textContent="バックアップを復元しました！";
 alert("復元が完了しました！");
 }catch(e){
@@ -936,6 +1024,7 @@ reader.readAsText(file);
 
 // 初期表示
 renderBlood();
+receiveActivityFromURL();
 </script>
 </body>
 </html>
