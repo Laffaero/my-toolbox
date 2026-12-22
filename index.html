@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -59,6 +58,14 @@ footer{text-align:center;color:#999;padding:20px;font-size:12px}
 .activity-item .activity-label{font-size:13px;color:#65758a}
 .activity-item strong{display:block;font-size:25px;margin-top:7px;color:#26364d}
 .activity-date{font-size:12px;color:#888}
+
+/* 活動履歴 */
+.activity-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.activity-tabs button.active{background:#26364d;color:white}
+#activityChart{width:100%;height:220px;display:block}
+.activity-history-row{padding:12px 0;border-bottom:1px solid #eee}
+.activity-history-row strong{font-size:15px}
+.activity-history-values{display:flex;gap:15px;flex-wrap:wrap;margin-top:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -96,6 +103,15 @@ footer{text-align:center;color:#999;padding:20px;font-size:12px}
 </div>
 </div>
 <p id="activityStatus" class="status">ショートカットからデータを取得できます。</p>
+<hr style="border:0;border-top:1px solid #eee;margin:18px 0">
+<h2>📊 活動履歴グラフ</h2>
+<div class="activity-tabs">
+<button id="activityWeekBtn" class="active" onclick="changeActivityPeriod('week')">週間</button>
+<button id="activityMonthBtn" onclick="changeActivityPeriod('month')">月間</button>
+</div>
+<canvas id="activityChart"></canvas>
+<h2 style="margin-top:22px">📚 過去の活動履歴</h2>
+<div id="activityHistoryList"></div>
 </div>
 
 <div class="card">
@@ -216,7 +232,6 @@ footer{text-align:center;color:#999;padding:20px;font-size:12px}
 <footer>MY TOOLBOX © 2026</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
 <script>
 // 共通画面切り替え
 function show(id){
@@ -244,6 +259,22 @@ const day=String(d.getDate()).padStart(2,'0');
 return y+'-'+m+'-'+day;
 }
 
+// 活動履歴データ
+let activityPeriod='week';
+
+function getActivityHistory(){
+try{
+const data=JSON.parse(localStorage.getItem('myActivityHistory')||'[]');
+return Array.isArray(data)?data:[];
+}catch(e){
+return [];
+}
+}
+
+function saveActivityHistory(data){
+localStorage.setItem('myActivityHistory',JSON.stringify(data));
+}
+
 // 今日の活動記録
 function renderActivity(){
 const today=getLocalDateString();
@@ -263,6 +294,7 @@ document.getElementById('activitySteps').textContent='---';
 document.getElementById('activityCalories').textContent='---';
 document.getElementById('activityStatus').textContent='ショートカットから今日のデータを取得してください。';
 }
+renderActivityHistory();
 }
 
 // URLから歩数・カロリーを受け取る
@@ -290,13 +322,166 @@ steps:Math.round(stepsNumber),
 calories:Math.round(caloriesNumber),
 updatedAt:new Date().toISOString()
 };
+
 localStorage.setItem('myActivityData',JSON.stringify(data));
-document.getElementById('activityStatus').textContent='ショートカットからデータを受け取りました！';
+
+const historyData=getActivityHistory();
+const index=historyData.findIndex(item=>item.date===data.date);
+
+if(index>=0){
+historyData[index]=data;
+}else{
+historyData.push(data);
+}
+
+historyData.sort((a,b)=>a.date.localeCompare(b.date));
+saveActivityHistory(historyData);
+
+document.getElementById('activityStatus').textContent='ショートカットからデータを受け取り、履歴に保存しました！';
 }else{
 document.getElementById('activityStatus').textContent='データを受け取れませんでした。URLの内容を確認してください。';
 }
+
 history.replaceState(null,'',window.location.pathname);
 renderActivity();
+}
+
+// 週間・月間切り替え
+function changeActivityPeriod(period){
+activityPeriod=period;
+document.getElementById('activityWeekBtn').classList.toggle('active',period==='week');
+document.getElementById('activityMonthBtn').classList.toggle('active',period==='month');
+renderActivityHistory();
+}
+
+// 活動履歴の表示
+function renderActivityHistory(){
+const historyData=getActivityHistory();
+const list=document.getElementById('activityHistoryList');
+if(!list)return;
+
+const today=new Date();
+today.setHours(0,0,0,0);
+
+let startDate=new Date(today);
+
+if(activityPeriod==='week'){
+startDate.setDate(today.getDate()-6);
+}else{
+startDate.setDate(1);
+}
+
+const startString=
+startDate.getFullYear()+'-'+
+String(startDate.getMonth()+1).padStart(2,'0')+'-'+
+String(startDate.getDate()).padStart(2,'0');
+
+const todayString=getLocalDateString();
+
+const filtered=historyData.filter(item=>
+item.date>=startString&&item.date<=todayString
+);
+
+drawActivityChart(filtered);
+
+list.innerHTML='';
+
+if(historyData.length===0){
+list.textContent='まだ活動履歴はありません。ショートカットからデータを取得すると保存されます。';
+return;
+}
+
+const sorted=[...historyData].sort((a,b)=>b.date.localeCompare(a.date));
+
+sorted.forEach(item=>{
+const row=document.createElement('div');
+row.className='activity-history-row';
+
+const date=document.createElement('strong');
+date.textContent=item.date;
+
+const values=document.createElement('div');
+values.className='activity-history-values';
+
+const steps=document.createElement('span');
+steps.textContent='👣 '+Number(item.steps).toLocaleString('ja-JP')+' 歩';
+
+const calories=document.createElement('span');
+calories.textContent='🔥 '+Number(item.calories).toLocaleString('ja-JP')+' kcal';
+
+values.append(steps,calories);
+row.append(date,values);
+list.appendChild(row);
+});
+}
+
+// 活動履歴グラフ
+function drawActivityChart(data){
+const canvas=document.getElementById('activityChart');
+if(!canvas)return;
+
+const width=Math.max(280,canvas.getBoundingClientRect().width);
+const height=220;
+const ratio=window.devicePixelRatio||1;
+
+canvas.width=width*ratio;
+canvas.height=height*ratio;
+
+const ctx=canvas.getContext('2d');
+ctx.setTransform(ratio,0,0,ratio,0,0);
+ctx.clearRect(0,0,width,height);
+
+if(!data.length){
+ctx.fillStyle='#888';
+ctx.font='14px sans-serif';
+ctx.fillText('履歴を保存するとグラフが表示されます',10,110);
+return;
+}
+
+const left=42;
+const right=12;
+const top=15;
+const bottom=35;
+const plotWidth=width-left-right;
+const plotHeight=height-top-bottom;
+
+const maxValue=Math.max(5000,...data.map(item=>Number(item.steps)||0));
+const scaleMax=Math.ceil(maxValue/5000)*5000;
+
+[0,0.25,0.5,0.75,1].forEach(rate=>{
+const y=top+plotHeight*(1-rate);
+ctx.strokeStyle='#e5e9ef';
+ctx.beginPath();
+ctx.moveTo(left,y);
+ctx.lineTo(width-right,y);
+ctx.stroke();
+
+ctx.fillStyle='#777';
+ctx.font='10px sans-serif';
+ctx.fillText(Math.round(scaleMax*rate).toLocaleString('ja-JP'),2,y+3);
+});
+
+const slotWidth=plotWidth/data.length;
+const barWidth=Math.min(28,slotWidth*0.6);
+
+data.forEach((item,index)=>{
+const value=Number(item.steps)||0;
+const barHeight=(value/scaleMax)*plotHeight;
+const x=left+slotWidth*index+(slotWidth-barWidth)/2;
+const y=top+plotHeight-barHeight;
+
+ctx.fillStyle='#3989c9';
+ctx.fillRect(x,y,barWidth,barHeight);
+
+ctx.fillStyle='#777';
+ctx.font='9px sans-serif';
+ctx.textAlign='center';
+
+const dateLabel=item.date.slice(5).replace('-','/');
+ctx.fillText(dateLabel,x+barWidth/2,height-12);
+});
+
+ctx.textAlign='left';
 }
 
 // 血圧管理
@@ -380,11 +565,11 @@ const imageData=ctx.getImageData(0,0,canvas.width,canvas.height);
 const pixels=imageData.data;
 
 for(let i=0;i<pixels.length;i+=4){
-  for(let c=0;c<3;c++){
-    pixels[i+c]=Math.max(0,Math.min(255,
-      (pixels[i+c]-100)*1.25+130
-    ));
-  }
+for(let c=0;c<3;c++){
+pixels[i+c]=Math.max(0,Math.min(255,
+(pixels[i+c]-100)*1.25+130
+));
+}
 }
 ctx.putImageData(imageData,0,0);
 return canvas;
@@ -451,9 +636,9 @@ debug.textContent=
 '画像処理：二値化なし・グレースケール\n';
 
 const regions=[
-  {name:'最高血圧',x:0.25,y:0.13,w:0.48,h:0.24,min:50,max:260},
-  {name:'最低血圧',x:0.25,y:0.36,w:0.48,h:0.25,min:30,max:200},
-  {name:'脈拍',x:0.25,y:0.60,w:0.48,h:0.25,min:30,max:200}
+{name:'最高血圧',x:0.25,y:0.13,w:0.48,h:0.24,min:50,max:260},
+{name:'最低血圧',x:0.25,y:0.36,w:0.48,h:0.25,min:30,max:200},
+{name:'脈拍',x:0.25,y:0.60,w:0.48,h:0.25,min:30,max:200}
 ];
 
 const lcdOriginal=makeLcdOriginal(img);
@@ -534,7 +719,6 @@ if(imageUrl)URL.revokeObjectURL(imageUrl);
 button.disabled=false;
 }
 }
-
 function saveBlood(){
 const sys=Number(document.getElementById('sys').value);
 const dia=Number(document.getElementById('dia').value);
@@ -619,7 +803,7 @@ canvas.width=width*ratio;
 canvas.height=height*ratio;
 
 const ctx=canvas.getContext('2d');
-ctx.scale(ratio,ratio);
+ctx.setTransform(ratio,0,0,ratio,0,0);
 ctx.clearRect(0,0,width,height);
 
 const data=[...bloodRecords].sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(-30);
@@ -675,6 +859,7 @@ ctx.fillText('新しい',width-right-35,height-10);
 
 window.addEventListener('resize',()=>{
 if(!document.getElementById('blood').classList.contains('hidden'))drawChart();
+if(!document.getElementById('home').classList.contains('hidden'))renderActivityHistory();
 });
 
 // ポケモンスリープ食材管理
@@ -933,7 +1118,8 @@ myMemo:localStorage.getItem("myMemo")||"",
 myBloodRecords:JSON.parse(localStorage.getItem("myBloodRecords")||"[]"),
 sleepStock:JSON.parse(localStorage.getItem("sleepStock")||"{}"),
 sleepPlan:JSON.parse(localStorage.getItem("sleepPlan")||"{}"),
-myActivityData:JSON.parse(localStorage.getItem("myActivityData")||"null")
+myActivityData:JSON.parse(localStorage.getItem("myActivityData")||"null"),
+myActivityHistory:JSON.parse(localStorage.getItem("myActivityHistory")||"[]")
 };
 const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
 const url=URL.createObjectURL(blob);
@@ -969,15 +1155,23 @@ const validStock=Object.values(data.sleepStock).every(v=>Number.isFinite(Number(
 const validPlan=Object.values(data.sleepPlan).every(v=>Number.isFinite(Number(v))&&Number(v)>=0);
 const activity=data.myActivityData??null;
 const validActivity=activity===null||(isObject(activity)&&typeof activity.date==="string"&&Number.isFinite(Number(activity.steps))&&Number(activity.steps)>=0&&Number.isFinite(Number(activity.calories))&&Number(activity.calories)>=0);
+const activityHistory=data.myActivityHistory??[];
+const validActivityHistory=Array.isArray(activityHistory)&&activityHistory.every(item=>
+isObject(item)&&
+typeof item.date==="string"&&
+/^\d{4}-\d{2}-\d{2}$/.test(item.date)&&
+Number.isFinite(Number(item.steps))&&Number(item.steps)>=0&&
+Number.isFinite(Number(item.calories))&&Number(item.calories)>=0
+);
 
-if(!validRecords||!validStock||!validPlan||!validActivity)throw new Error("データに不正な値があります");
+if(!validRecords||!validStock||!validPlan||!validActivity||!validActivityHistory)throw new Error("データに不正な値があります");
 
 if(!confirm("現在のメモ・血圧記録・ポケスリ在庫・料理計画・活動記録を、バックアップの内容で上書きします。\nよろしいですか？")){
 event.target.value="";
 return;
 }
 
-const keys=["myMemo","myBloodRecords","sleepStock","sleepPlan","myActivityData"];
+const keys=["myMemo","myBloodRecords","sleepStock","sleepPlan","myActivityData","myActivityHistory"];
 const oldData={};
 keys.forEach(k=>{oldData[k]=localStorage.getItem(k);});
 
@@ -986,8 +1180,12 @@ localStorage.setItem("myMemo",data.myMemo);
 localStorage.setItem("myBloodRecords",JSON.stringify(data.myBloodRecords));
 localStorage.setItem("sleepStock",JSON.stringify(data.sleepStock));
 localStorage.setItem("sleepPlan",JSON.stringify(data.sleepPlan));
+
 if(activity===null)localStorage.removeItem("myActivityData");
 else localStorage.setItem("myActivityData",JSON.stringify(activity));
+
+localStorage.setItem("myActivityHistory",JSON.stringify(activityHistory));
+
 }catch(e){
 keys.forEach(k=>{
 if(oldData[k]===null)localStorage.removeItem(k);
