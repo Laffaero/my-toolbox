@@ -376,23 +376,6 @@ function importActivityText(){
       "取り込み失敗："+e.message;
   }
 }
-  const text = document.getElementById("activityPaste").value;
-
-  try{
-    if(!text.trim()){
-      throw new Error("データを貼り付けてください。");
-    }
-
-    saveImportedActivity(text);
-
-  }catch(e){
-    document.getElementById("activityStatus").textContent =
-      "取り込み失敗：" + e.message;
-  }
-}
-{
-localStorage.setItem('myActivityHistory',JSON.stringify(data));
-}
 
 // 今日の活動記録
 function renderActivity(){
