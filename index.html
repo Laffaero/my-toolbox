@@ -286,83 +286,96 @@ return Array.isArray(data)?data:[];
 return [];
 }
 }
+function saveActivityHistory(data){
+  localStorage.setItem('myActivityHistory',JSON.stringify(data));
+}
 
-function saveActivityHistory(data)
 function saveImportedActivity(text){
   let parsed;
 
   try{
-    parsed = JSON.parse(text);
+    parsed=JSON.parse(text);
   }catch(e){
     throw new Error("データの形式が正しくありません。");
   }
 
-  const steps = Number(parsed.steps);
-  const calories = Number(parsed.calories);
+  const steps=Number(parsed.steps);
+  const calories=Number(parsed.calories);
 
   if(
-    !Number.isFinite(steps) ||
-    steps < 0 ||
-    !Number.isFinite(calories) ||
-    calories < 0
+    !Number.isFinite(steps)||steps<0||
+    !Number.isFinite(calories)||calories<0
   ){
     throw new Error("歩数またはカロリーの値を確認してください。");
   }
 
-  const data = {
-    date: getLocalDateString(),
-    steps: Math.round(steps),
-    calories: Math.round(calories),
-    updatedAt: new Date().toISOString()
+  const data={
+    date:getLocalDateString(),
+    steps:Math.round(steps),
+    calories:Math.round(calories),
+    updatedAt:new Date().toISOString()
   };
 
-  localStorage.setItem("myActivityData", JSON.stringify(data));
+  localStorage.setItem("myActivityData",JSON.stringify(data));
 
-  const history = getActivityHistory();
-  const index = history.findIndex(item => item.date === data.date);
+  const history=getActivityHistory();
+  const index=history.findIndex(item=>item.date===data.date);
 
-  if(index >= 0){
-    history[index] = data;
+  if(index>=0){
+    history[index]=data;
   }else{
     history.push(data);
   }
 
-  history.sort((a,b) => a.date.localeCompare(b.date));
+  history.sort((a,b)=>a.date.localeCompare(b.date));
 
   saveActivityHistory(history);
   renderActivity();
 
-  document.getElementById("activityStatus").textContent =
+  document.getElementById("activityStatus").textContent=
     "本日の歩数・消費カロリーを取り込みました！";
 }
 
 async function importActivityFromClipboard(){
-  const status = document.getElementById("activityStatus");
-  const paste = document.getElementById("activityPaste");
+  const status=document.getElementById("activityStatus");
+  const paste=document.getElementById("activityPaste");
 
   try{
-    if(!navigator.clipboard || !navigator.clipboard.readText){
+    if(!navigator.clipboard||!navigator.clipboard.readText){
       throw new Error("直接読み込めない環境です。");
     }
 
-    const text = await navigator.clipboard.readText();
+    const text=await navigator.clipboard.readText();
 
     if(!text.trim()){
-      throw new Error("クリップボードが空です。先にショートカットを実行してください。");
+      throw new Error("クリップボードが空です。");
     }
 
-    paste.value = text;
+    paste.value=text;
     saveImportedActivity(text);
 
   }catch(e){
-    status.textContent =
-      "直接読み込めませんでした。下の欄を長押しして貼り付けてください。";
-
+    status.textContent=
+      "直接読み込めませんでした。下の欄に貼り付けて保存してください。";
     paste.focus();
   }
 }
 
 function importActivityText(){
+  const text=document.getElementById("activityPaste").value;
+
+  try{
+    if(!text.trim()){
+      throw new Error("データを貼り付けてください。");
+    }
+
+    saveImportedActivity(text);
+
+  }catch(e){
+    document.getElementById("activityStatus").textContent=
+      "取り込み失敗："+e.message;
+  }
+}
   const text = document.getElementById("activityPaste").value;
 
   try{
