@@ -274,6 +274,12 @@ const m=String(d.getMonth()+1).padStart(2,'0');
 const day=String(d.getDate()).padStart(2,'0');
 return y+'-'+m+'-'+day;
 }
+// Google Apps Script 接続設定
+const GOOGLE_ACTIVITY_URL =
+"https://script.google.com/macros/s/AKfycbz_--pr6nVG6fC4QqBOXT9kQ4apZxMJHiA5buElhh5f1XTEkUpSd1zxQn302xC563sYow/exec";
+
+const GOOGLE_READ_KEY =
+"usuchu-read-3a81d6e9f2b745c0";
 
 // 活動履歴データ
 let activityPeriod='week';
@@ -288,6 +294,100 @@ return [];
 }
 function saveActivityHistory(data){
   localStorage.setItem('myActivityHistory',JSON.stringify(data));
+}
+// Googleから活動履歴を読み込む
+function loadGoogleActivity(){
+
+  const status=document.getElementById("activityStatus");
+
+  const callbackName="myToolboxActivityCallback";
+  const script=document.createElement("script");
+
+  const timeout=setTimeout(()=>{
+    cleanup();
+    status.textContent="Googleとの通信がタイムアウトしました。";
+  },15000);
+
+  function cleanup(){
+    clearTimeout(timeout);
+    script.remove();
+    delete window[callbackName];
+  }
+
+  window[callbackName]=function(result){
+
+    cleanup();
+
+    if(!result||result.success!==true||!Array.isArray(result.history)){
+      status.textContent="Googleからデータを取得できませんでした。";
+      return;
+    }
+
+    const googleHistory=result.history.filter(item=>
+      item&&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.date)&&
+      Number.isFinite(Number(item.steps))&&
+      Number(item.steps)>=0&&
+      Number.isFinite(Number(item.calories))&&
+      Number(item.calories)>=0
+    );
+
+    const localHistory=getActivityHistory();
+
+    // 同じ日付はGoogle側の新しいデータで更新
+    const merged=new Map();
+
+    localHistory.forEach(item=>{
+      if(item&&item.date){
+        merged.set(item.date,item);
+      }
+    });
+
+    googleHistory.forEach(item=>{
+      merged.set(item.date,{
+        date:item.date,
+        steps:Math.round(Number(item.steps)),
+        calories:Math.round(Number(item.calories)),
+        updatedAt:item.updatedAt||""
+      });
+    });
+
+    const history=[...merged.values()]
+      .sort((a,b)=>a.date.localeCompare(b.date))
+      .slice(-180);
+
+    saveActivityHistory(history);
+
+    // 今日のデータを表示用に保存
+    const today=getLocalDateString();
+    const todayData=history.find(item=>item.date===today);
+
+    if(todayData){
+      localStorage.setItem(
+        "myActivityData",
+        JSON.stringify(todayData)
+      );
+    }
+
+    renderActivity();
+
+    status.textContent=todayData
+      ?"Googleから最新データを取得しました！"
+      :"Googleの履歴を取得しました。今日の記録はまだありません。";
+  };
+
+  script.onerror=function(){
+    cleanup();
+    status.textContent="Googleとの接続に失敗しました。";
+  };
+
+  script.src=
+    GOOGLE_ACTIVITY_URL+
+    "?key="+encodeURIComponent(GOOGLE_READ_KEY)+
+    "&callback="+callbackName+
+    "&_="+Date.now();
+
+  document.body.appendChild(script);
 }
 
 function saveImportedActivity(text){
@@ -1320,6 +1420,4 @@ reader.readAsText(file);
 // 初期表示
 renderBlood();
 receiveActivityFromURL();
-</script>
-</body>
-</html>
+loadGoogleActivity();
